@@ -598,16 +598,6 @@ class ProjectAddTeamMembersSerializer(serializers.Serializer):
             raise AddProjectTeamMemberPermissionError
         return users
 
-    def _can_add_people_group(
-        self, user: ProjectUser, people_group: PeopleGroup
-    ) -> bool:
-        return user.has_perm("accounts.add_to_project", people_group) or (
-            people_group.organization is not None
-            and user.has_perm(
-                "organizations.add_groups_to_project", people_group.organization
-            )
-        )
-
     def _validate_people_groups(
         self, people_groups: list[PeopleGroup]
     ) -> list[PeopleGroup]:
@@ -615,10 +605,10 @@ class ProjectAddTeamMembersSerializer(serializers.Serializer):
         user = request.user if request else None
         if not user or not people_groups or user.is_superuser:
             return people_groups
-        if not all(
-            self._can_add_people_group(user, people_group)
-            for people_group in people_groups
-        ):
+        managed_groups = user.get_managed_groups().filter(
+            pk__in=[people_group.pk for people_group in people_groups]
+        )
+        if any(people_group not in managed_groups for people_group in people_groups):
             raise AddProjectTeamGroupPermissionError
         return people_groups
 

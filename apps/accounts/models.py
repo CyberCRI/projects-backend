@@ -678,6 +678,19 @@ class ProjectUser(
         self._people_group_queryset = self._subquery_filter(queryset)
         return self._people_group_queryset
 
+    def get_managed_groups(self) -> QuerySet["PeopleGroup"]:
+        """PeopleGroups this user can add to a project's team."""
+        if self.is_superuser:
+            return PeopleGroup.objects.all()
+        return PeopleGroup.objects.filter(
+            Q(id__in=get_objects_for_user(self, "accounts.add_to_project"))
+            | Q(
+                organization__in=get_objects_for_user(
+                    self, "organizations.add_groups_to_project"
+                )
+            )
+        )
+
     def get_project_related_queryset(
         self, queryset: QuerySet, project_related_name: str = "project"
     ) -> QuerySet["Project"]:

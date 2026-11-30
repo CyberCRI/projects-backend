@@ -173,6 +173,8 @@ class SearchObjectFilter(filters.FilterSet):
 
     group_childs = filters.CharFilter(method="filters_group_childs")
 
+    managed_groups = filters.BooleanFilter(method="filter_managed_groups")
+
     def filter_organizations(self, queryset, name, value):
         return queryset.filter(
             Q(project__organizations__code__in=get_below_hierarchy_codes(value))
@@ -403,6 +405,22 @@ class SearchObjectFilter(filters.FilterSet):
             Q(people_group__in=subgroups) | Q(type__in=unaffected_types)
         ).distinct()
 
+    def filter_managed_groups(self, queryset, name, value):
+        """Keep only the groups the user can add to a project's team."""
+        if not value:
+            return queryset
+        unaffected_types = [
+            SearchObject.SearchObjectType.PROJECT,
+            SearchObject.SearchObjectType.USER,
+        ]
+        user = getattr(self.request, "user", None)
+        if not user or user.is_anonymous:
+            return queryset.filter(type__in=unaffected_types)
+        groups = user.get_managed_groups()
+        return queryset.filter(
+            Q(people_group__in=groups) | Q(type__in=unaffected_types)
+        ).distinct()
+
     class Meta:
         model = SearchObject
         fields = [
@@ -426,4 +444,5 @@ class SearchObjectFilter(filters.FilterSet):
             "exclude_projects_in_group",
             "exclude_groups_in_group",
             "exclude_users_in_group",
+            "managed_groups",
         ]
