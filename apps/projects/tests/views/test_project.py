@@ -11,6 +11,7 @@ from parameterized import parameterized
 from rest_framework import status
 
 from apps.accounts.factories import PeopleGroupFactory, UserFactory
+from apps.accounts.models import PeopleGroup, PrivacySettings
 from apps.accounts.utils import get_superadmins_group
 from apps.announcements.factories import AnnouncementFactory
 from apps.commons.enums import SDG, Language
@@ -314,9 +315,6 @@ class ProjectMembersTestCase(JwtAPITestCase):
             "members": [m.id for m in self.members],
             "owners": [r.id for r in self.owners],
             "reviewers": [r.id for r in self.reviewers],
-            "member_groups": [pg.id for pg in self.member_groups],
-            "owner_groups": [pg.id for pg in self.owner_groups],
-            "reviewer_groups": [pg.id for pg in self.reviewer_groups],
         }
         response = self.client.post(
             reverse("Project-member-add-member", args=(project.id,)), data=payload
@@ -329,6 +327,37 @@ class ProjectMembersTestCase(JwtAPITestCase):
                 self.assertIn(owner, project.owners.all())
             for reviewer in self.reviewers:
                 self.assertIn(reviewer, project.reviewers.all())
+
+    @parameterized.expand(
+        [
+            (TestRoles.ANONYMOUS, status.HTTP_401_UNAUTHORIZED),
+            (TestRoles.DEFAULT, status.HTTP_403_FORBIDDEN),
+            (TestRoles.SUPERADMIN, status.HTTP_204_NO_CONTENT),
+            (TestRoles.ORG_ADMIN, status.HTTP_204_NO_CONTENT),
+            (TestRoles.ORG_FACILITATOR, status.HTTP_204_NO_CONTENT),
+            (TestRoles.ORG_USER, status.HTTP_403_FORBIDDEN),
+            (TestRoles.PROJECT_MEMBER, status.HTTP_403_FORBIDDEN),
+            (TestRoles.PROJECT_OWNER, status.HTTP_403_FORBIDDEN),
+            (TestRoles.PROJECT_REVIEWER, status.HTTP_403_FORBIDDEN),
+            (TestRoles.PROJECT_MEMBER_GROUP, status.HTTP_403_FORBIDDEN),
+            (TestRoles.PROJECT_OWNER_GROUP, status.HTTP_403_FORBIDDEN),
+            (TestRoles.PROJECT_REVIEWER_GROUP, status.HTTP_403_FORBIDDEN),
+        ]
+    )
+    def test_add_project_group(self, role, expected_code):
+        project = ProjectFactory(organizations=[self.organization])
+        user = self.get_parameterized_test_user(role, instances=[project])
+        self.client.force_authenticate(user)
+        payload = {
+            "member_groups": [pg.id for pg in self.member_groups],
+            "owner_groups": [pg.id for pg in self.owner_groups],
+            "reviewer_groups": [pg.id for pg in self.reviewer_groups],
+        }
+        response = self.client.post(
+            reverse("Project-member-add-member", args=(project.id,)), data=payload
+        )
+        self.assertEqual(response.status_code, expected_code)
+        if expected_code == status.HTTP_204_NO_CONTENT:
             for people_group in self.member_groups:
                 self.assertIn(people_group, project.member_groups.all())
             for people_group in self.owner_groups:
@@ -399,6 +428,153 @@ class ProjectMembersTestCase(JwtAPITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertNotIn(to_delete, project.members.all())
+
+
+class ProjectAddTeamPermissionsTestCase(JwtAPITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.organization = OrganizationFactory()
+        cls.other_organization = OrganizationFactory()
+        cls.people_group = PeopleGroupFactory(
+            organization=cls.other_organization,
+            publication_status=PeopleGroup.PublicationStatus.PUBLIC,
+        )
+
+    @parameterized.expand(
+        [
+            (TestRoles.GROUP_MANAGER, status.HTTP_204_NO_CONTENT),
+            (TestRoles.GROUP_LEADER, status.HTTP_204_NO_CONTENT),
+            (TestRoles.GROUP_MEMBER, status.HTTP_403_FORBIDDEN),
+            (TestRoles.ORG_ADMIN, status.HTTP_204_NO_CONTENT),
+            (TestRoles.ORG_FACILITATOR, status.HTTP_204_NO_CONTENT),
+            (TestRoles.ORG_USER, status.HTTP_403_FORBIDDEN),
+        ]
+    )
+    def test_project_owner_add_group(self, group_role, expected_code):
+        project = ProjectFactory(organizations=[self.organization])
+        # group_role is the user's role on the people group (or its organization)
+        user = self.get_parameterized_test_user(
+            group_role, instances=[self.people_group]
+        )
+        user.groups.add(project.get_owners())
+        self.client.force_authenticate(user)
+        for role in [
+            GroupData.Role.MEMBER_GROUPS,
+            GroupData.Role.OWNER_GROUPS,
+            GroupData.Role.REVIEWER_GROUPS,
+        ]:
+            response = self.client.post(
+                reverse("Project-member-add-member", args=(project.id,)),
+                data={role: [self.people_group.id]},
+            )
+            self.assertEqual(response.status_code, expected_code)
+            if expected_code == status.HTTP_204_NO_CONTENT:
+                self.assertIn(self.people_group, getattr(project, role).all(), msg=role)
+            else:
+                self.assertApiPermissionError(
+                    response,
+                    "You do not have the rights to add this group to the project",
+                )
+                self.assertFalse(
+                    project.groups.filter(people_groups=self.people_group).exists()
+                )
+
+    def test_project_org_admin_add_group_from_other_organization(self):
+        project = ProjectFactory(organizations=[self.organization])
+        user = self.get_parameterized_test_user(
+            TestRoles.ORG_ADMIN, instances=[self.organization]
+        )
+        self.client.force_authenticate(user)
+        response = self.client.post(
+            reverse("Project-member-add-member", args=(project.id,)),
+            data={"member_groups": [self.people_group.id]},
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn(self.people_group, project.member_groups.all())
+
+    def test_add_several_groups_with_one_forbidden(self):
+        project = ProjectFactory(organizations=[self.organization])
+        allowed_group = PeopleGroupFactory(organization=self.other_organization)
+        user = UserFactory(groups=[project.get_owners(), allowed_group.get_managers()])
+        self.client.force_authenticate(user)
+        response = self.client.post(
+            reverse("Project-member-add-member", args=(project.id,)),
+            data={"member_groups": [allowed_group.id, self.people_group.id]},
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn(allowed_group, project.member_groups.all())
+        self.assertNotIn(self.people_group, project.member_groups.all())
+
+    @parameterized.expand(
+        [
+            (PrivacySettings.PrivacyChoices.PUBLIC, status.HTTP_204_NO_CONTENT),
+            (PrivacySettings.PrivacyChoices.HIDE, status.HTTP_403_FORBIDDEN),
+        ]
+    )
+    def test_project_owner_add_user(self, publication_status, expected_code):
+        project = ProjectFactory(organizations=[self.organization])
+        user = UserFactory(groups=[project.get_owners()])
+        to_add = UserFactory(publication_status=publication_status)
+        self.client.force_authenticate(user)
+        for role in [
+            GroupData.Role.MEMBERS,
+            GroupData.Role.OWNERS,
+            GroupData.Role.REVIEWERS,
+        ]:
+            response = self.client.post(
+                reverse("Project-member-add-member", args=(project.id,)),
+                data={role: [to_add.id]},
+            )
+            self.assertEqual(response.status_code, expected_code)
+            if expected_code == status.HTTP_204_NO_CONTENT:
+                self.assertIn(to_add, getattr(project, role).all(), msg=role)
+            else:
+                self.assertApiPermissionError(
+                    response,
+                    "You do not have the rights to add this user to the project",
+                )
+                self.assertFalse(project.groups.filter(users=to_add).exists())
+
+    def test_add_org_private_user(self):
+        project = ProjectFactory(organizations=[self.organization])
+        to_add = UserFactory(
+            publication_status=PrivacySettings.PrivacyChoices.ORGANIZATION,
+            groups=[self.other_organization.get_users()],
+        )
+        outsider = UserFactory(groups=[project.get_owners()])
+        self.client.force_authenticate(outsider)
+        response = self.client.post(
+            reverse("Project-member-add-member", args=(project.id,)),
+            data={"members": [to_add.id]},
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn(to_add, project.members.all())
+
+        same_org_owner = UserFactory(
+            groups=[project.get_owners(), self.other_organization.get_users()]
+        )
+        self.client.force_authenticate(same_org_owner)
+        response = self.client.post(
+            reverse("Project-member-add-member", args=(project.id,)),
+            data={"members": [to_add.id]},
+        )
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertIn(to_add, project.members.all())
+
+    def test_add_hidden_user_among_visible_users(self):
+        project = ProjectFactory(organizations=[self.organization])
+        user = UserFactory(groups=[project.get_owners()])
+        visible = UserFactory(publication_status=PrivacySettings.PrivacyChoices.PUBLIC)
+        hidden = UserFactory(publication_status=PrivacySettings.PrivacyChoices.HIDE)
+        self.client.force_authenticate(user)
+        response = self.client.post(
+            reverse("Project-member-add-member", args=(project.id,)),
+            data={"members": [visible.id, hidden.id]},
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn(visible, project.members.all())
+        self.assertNotIn(hidden, project.members.all())
 
 
 class DuplicateProjectTestCase(JwtAPITestCase):

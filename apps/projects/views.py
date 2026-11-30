@@ -427,7 +427,8 @@ class ProjectMemberViewSet(
     def add_member(self, request, *args, **kwargs):
         """Add users to the project's group of the given name or add group to project.member_groups."""
         serializer = ProjectAddTeamMembersSerializer(
-            data={"project": self.project.pk, **request.data}
+            data={"project": self.project.pk, **request.data},
+            context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
         instances = serializer.save()
