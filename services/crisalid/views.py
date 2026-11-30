@@ -513,6 +513,7 @@ class ResearcherViewSet(NestedOrganizationViewMixins, viewsets.ReadOnlyModelView
                 user__isnull=False,
                 user__groups__organizations__in=(self.organization,),
             )
+            .distinct()
             .prefetch_related("identifiers")
             .select_related("user")
         )
