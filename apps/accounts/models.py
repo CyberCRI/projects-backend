@@ -186,6 +186,7 @@ class PeopleGroup(
                 condition=Q(is_root=True),
             )
         ]
+        permissions = (("add_to_project", "Can add the group to a project's team"),)
 
     def __str__(self) -> str:
         return str(self.name)
