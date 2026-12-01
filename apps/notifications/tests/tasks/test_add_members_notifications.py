@@ -63,11 +63,10 @@ class AddedMemberTestCase(JwtAPITestCase):
             organizations=[self.organization],
             categories=[self.category],
         )
-        owner = UserFactory(groups=[project.get_owners()])
-        project.owners.add(owner)
+        group = PeopleGroupFactory(organization=self.organization)
+        owner = UserFactory(groups=[project.get_owners(), group.get_managers()])
         self.client.force_authenticate(owner)
 
-        group = PeopleGroupFactory(organization=self.organization)
         payload = {GroupData.Role.MEMBER_GROUPS: [group.id]}
         response = self.client.post(
             reverse("Project-member-add-member", args=(project.id,)), data=payload
