@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models import QuerySet
+from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.decorators import method_decorator
 from django_filters.rest_framework import DjangoFilterBackend
@@ -79,6 +80,7 @@ from .serializers import (
     ProjectMessageSerializer,
     ProjectRemoveLinkedProjectSerializer,
     ProjectRemoveTeamMembersSerializer,
+    ProjectsByUserEmailsSerializer,
     ProjectSerializer,
     ProjectSuperLightSerializer,
     ProjectTabItemSerializer,
@@ -326,6 +328,79 @@ class ProjectViewSet(
             raise UserOwnsSeveralProjectsError
         project = get_object_or_404(projects)
         return Response(self.get_serializer(project).data)
+
+    @extend_schema(
+        request=ProjectsByUserEmailsSerializer,
+        responses={
+            200: {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "object",
+                        "description": "Lowercased email -> projects it owns.",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {"type": "string"},
+                                    "slug": {"type": "string"},
+                                    "title": {"type": "string"},
+                                    "life_status": {"type": "string"},
+                                },
+                            },
+                        },
+                    }
+                },
+            }
+        },
+        description=(
+            "Batch version of `by-user-email`: for each email (case-insensitive), "
+            "the list of projects owned by that user. Every requested email is in "
+            "`results`, with an empty list if the user owns no project."
+        ),
+    )
+    @action(
+        detail=False,
+        methods=["POST"],
+        url_path="by-user-emails",
+        url_name="by_user_emails",
+        permission_classes=[HasApiKey],
+    )
+    def get_by_user_emails(self, request, *args, **kwargs):
+        serializer = ProjectsByUserEmailsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        emails = {
+            email.strip().lower()
+            for email in serializer.validated_data["emails"]
+            if email.strip()
+        }
+        results = {email: [] for email in emails}
+        rows = (
+            Group.objects.filter(data__role=GroupData.Role.OWNERS)
+            .annotate(owner_email=Lower("users__email"))
+            .filter(owner_email__in=emails, projects__deleted_at__isnull=True)
+            .exclude(projects__isnull=True)
+            .values_list(
+                "owner_email",
+                "projects__id",
+                "projects__slug",
+                "projects__title",
+                "projects__life_status",
+            )
+            .distinct()
+            .order_by("owner_email", "projects__slug")
+        )
+        for email, project_id, slug, title, life_status in rows:
+            results[email].append(
+                {
+                    "id": project_id,
+                    "slug": slug,
+                    "title": title,
+                    "life_status": life_status,
+                }
+            )
+        return Response({"results": results})
 
 
 class ProjectHeaderView(NestedProjectViewMixins, ImageStorageView):

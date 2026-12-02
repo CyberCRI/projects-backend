@@ -661,6 +661,18 @@ class ProjectAddTeamMembersSerializer(serializers.Serializer):
         return {"team": dict(super().to_internal_value(data))}
 
 
+class ProjectsByUserEmailsSerializer(serializers.Serializer):
+    """Body of `POST /v1/project/by-user-emails/`.
+
+    Plain strings, not `EmailField`: one malformed address in a spreadsheet
+    must not reject the whole batch, it just matches nobody.
+    """
+
+    emails = serializers.ListField(
+        child=serializers.CharField(allow_blank=True), max_length=5000
+    )
+
+
 class ProjectRemoveTeamMembersSerializer(serializers.Serializer):
     project = HiddenPrimaryKeyRelatedField(
         write_only=True, queryset=Project.objects.all()
