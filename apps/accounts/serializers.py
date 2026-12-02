@@ -1,4 +1,5 @@
 import uuid
+from contextlib import suppress
 from functools import cached_property
 
 from django.contrib.auth.models import Group
@@ -51,6 +52,7 @@ from .models import (
     PeopleGroupLocation,
     PrivacySettings,
     ProjectUser,
+    UserSettings,
 )
 from .utils import get_default_group, get_instance_from_group
 
@@ -69,6 +71,12 @@ class PrivacySettingsSerializer(serializers.ModelSerializer):
             "email",
             "socials",
         ]
+
+
+class UserSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserSettings
+        exclude = ("user",)
 
 
 @extend_schema_serializer(exclude_fields=("roles",))
@@ -176,6 +184,8 @@ class UserSerializer(
         write_only=True, required=False, allow_null=True
     )
 
+    settings = UserSettingsSerializer(allow_null=True)
+
     class Meta:
         model = ProjectUser
         read_only_fields = [
@@ -223,6 +233,7 @@ class UserSerializer(
             "profile_picture_left",
             "profile_picture_top",
             "profile_picture_natural_ratio",
+            "settings",
         ]
 
     def _validate_role(
@@ -313,16 +324,30 @@ class UserSerializer(
             }
         )
 
-    def get_permissions(self, user: ProjectUser) -> list[str]:
+    def _is_ownuser(self, user: ProjectUser) -> bool:
         request = self.context.get("request")
-        if request and request.user.pk != user.pk:
+        return bool(request and request.user.pk == user.pk)
+
+    def get_permissions(self, user: ProjectUser) -> list[str]:
+        if not self._is_ownuser(user):
             return []
         return user.get_instance_permissions_representations()
+
+    def get_settings(self, user: ProjectUser):
+        if self._is_ownuser(user):
+            with suppress(ProjectUser.settings.RelatedObjectDoesNotExist):
+                return UserSettingsSerializer(user.settings).data
+        return None
 
     def get_profile_picture(self, user: ProjectUser) -> dict | None:
         if user.profile_picture is None:
             return None
         return ImageSerializer(user.profile_picture).data
+
+    def _update_or_create_settings(self, instance: ProjectUser, settings: dict | None):
+        if not settings:
+            return
+        UserSettings.objects.update_or_create(user=instance, defaults=settings)
 
     def create(self, validated_data):
         profile_picture = {
@@ -336,6 +361,7 @@ class UserSerializer(
                 "natural_ratio",
             ]
         }
+        settings = validated_data.pop("settings", None)
         instance = super().create(validated_data)
         if profile_picture["file"]:
             image = Image(
@@ -348,6 +374,14 @@ class UserSerializer(
             image.save()
             instance.profile_picture = image
             instance.save()
+
+        self._update_or_create_settings(instance, settings)
+        return instance
+
+    def update(self, instance, validated_data):
+        settings = validated_data.pop("settings", None)
+        instance = super().update(instance, validated_data)
+        self._update_or_create_settings(instance, settings)
         return instance
 
     def to_internal_value(self, data):

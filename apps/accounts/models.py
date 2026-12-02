@@ -886,6 +886,29 @@ class PrivacySettings(models.Model, HasOwner):
         return self.user
 
 
+class UserSettings(models.Model, HasOwner):
+    user = models.OneToOneField(
+        ProjectUser, on_delete=models.CASCADE, related_name="settings"
+    )
+
+    events = models.BooleanField(default=True)
+    news = models.BooleanField(default=True)
+    announcements = models.BooleanField(default=True)
+    publications = models.BooleanField(default=True)
+    profiles = models.BooleanField(default=True)
+    projects = models.BooleanField(default=True)
+    groups = models.BooleanField(default=True)
+    fundings = models.BooleanField(default=True)
+
+    def is_owned_by(self, user: "ProjectUser") -> bool:
+        """Whether the given user is the owner of the object."""
+        return self.user == user
+
+    def get_owner(self):
+        """Get the owner of the object."""
+        return self.user
+
+
 class AnonymousUser:
     """An anonymous user with most of the same feature as `ProjectUser`."""
 
