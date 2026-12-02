@@ -1,19 +1,29 @@
 from django.conf import settings
-from django.db.models import QuerySet
+from django.db.models import Model, QuerySet
+from django.db.models.manager import BaseManager
 from django.shortcuts import get_object_or_404
-from django_filters.rest_framework import DjangoFilterBackend
+from django_filters.rest_framework import DjangoFilterBackend, FilterSet
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework.decorators import action
+from rest_framework.filters import OrderingFilter
 from rest_framework.response import Response
+from rest_framework.serializers import ModelSerializer
 from rest_framework.viewsets import GenericViewSet
 
+from apps.accounts.filters import PeopleGroupFilter, UserFilter
 from apps.accounts.models import ProjectUser
-from apps.accounts.serializers import UserLightSerializer
+from apps.accounts.serializers import PeopleGroupLightSerializer, UserLightSerializer
+from apps.accounts.views import UserViewSet
 from apps.commons.cache import redis_cache_viewset_method
 from apps.commons.permissions import ReadOnly
 from apps.commons.views import MultipleIDViewsetMixin, NestedOrganizationViewMixins
+from apps.projects.filters import ProjectFilter
 from apps.projects.models import Project
 from apps.projects.serializers import ProjectLightSerializer
+from apps.projects.views import ProjectViewSet
+from services.crisalid.filters import DocumentFilter
+from services.crisalid.models.document import Document, DocumentTypeCentralized
+from services.crisalid.serializers import DocumentLightSerializer
 
 from .models import ProjectEmbedding, UserEmbedding
 
@@ -266,3 +276,105 @@ class UserRecommendationsViewset(RecommendationsViewset):
         if embedding is not None and queryset.exists():
             return UserEmbedding.vector_search(embedding, queryset)
         return queryset.order_by("-score__score")
+
+
+class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
+    filter_backends = [DjangoFilterBackend]
+    permission_classes = [ReadOnly]
+    filterset_class = None
+
+    ordering_fields = [
+        "?",  # for random ordering
+        *UserViewSet.ordering_fields,
+        *ProjectViewSet.ordering_fields,
+    ]
+
+    def _recommendations(
+        self,
+        model: BaseManager[Model],
+        serializer_class: type[ModelSerializer],
+        /,
+        query_filter: type[FilterSet] | None = None,
+        instance: Model | None = None,
+    ):
+        qs = instance.similars() if instance else model
+
+        if query_filter:
+            filterset = query_filter(
+                data=self.request.query_params,
+                queryset=qs,
+                request=self.request,
+            )
+            if not filterset.is_valid():
+                return Response(filterset.errors, status=400)
+            qs = filterset.qs
+
+        qs = OrderingFilter().filter_queryset(self.request, qs, self)
+
+        return self.get_paginated_response(
+            serializer_class(
+                self.paginate_queryset(qs),
+                many=True,
+                context=self.get_serializer_context(),
+            ).data
+        )
+
+    @action(
+        detail=False,
+        methods=["GET"],
+        url_name="projects",
+    )
+    def projects(self, request, *args, **kwargs):
+        return self._recommendations(
+            self.organization.modules_by_user(self.request.user).projects(),
+            ProjectLightSerializer,
+            ProjectFilter,
+        )
+
+    @action(
+        detail=False,
+        methods=["GET"],
+        url_name="users",
+    )
+    def users(self, request, *args, **kwargs):
+        return self._recommendations(
+            self.organization.modules_by_user(self.request.user).users(),
+            UserLightSerializer,
+            UserFilter,
+        )
+
+    @action(
+        detail=False,
+        methods=["GET"],
+        url_name="groups",
+    )
+    def groups(self, request, *args, **kwargs):
+
+        return self._recommendations(
+            self.organization.modules_by_user(self.request.user).groups(),
+            PeopleGroupLightSerializer,
+            PeopleGroupFilter,
+        )
+
+    @action(
+        detail=False,
+        methods=["GET"],
+        url_name="publications",
+    )
+    def publications(self, request, *args, **kwargs):
+        """
+        Get random recommendations for a project among a pool of recommendations.
+        The `count` parameter specifies the number of results to return.
+        The `pool` parameter specifies the number of results among which to choose the final results.
+        """
+
+        return self._recommendations(
+            Document.objects.filter(
+                contributors__in=self.organization.modules_by_user(
+                    self.request.user
+                ).researchers(),
+                document_type__in=DocumentTypeCentralized.publications,
+            ),
+            DocumentLightSerializer,
+            DocumentFilter,
+        )

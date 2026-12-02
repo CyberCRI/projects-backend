@@ -511,22 +511,31 @@ class HasRelatedModules:
 
 
 class HasEmbedding:
+    def get_model_embedding(self):
+        return type(self).embedding.related.related_model
+
+    def get_embedding(self):
+        if getattr(self, "embedding", None):
+            return self.embedding
+        return None
+
     def vectorize(self):
-        if not getattr(self, "embedding", None):
-            model_embedding = type(self).embedding.related.related_model
-            self.embedding = model_embedding(item=self)
+        embedding = self.get_embedding()
+        if not embedding:
+            self.embedding = self.get_model_embedding()(item=self)
             self.embedding.save()
         self.embedding.vectorize()
 
     def similars(self, threshold: float = 0.15) -> BaseManager[Self]:
         """return similars documents"""
-        if getattr(self, "embedding", None):
-            vector = self.embedding.embedding
+        embedding = self.get_embedding()
+        if embedding:
             model_embedding = type(self).embedding.related.related_model
             queryset = type(self).objects.all()
-            return model_embedding.vector_search(vector, queryset, threshold).exclude(
-                pk=self.pk
-            )
+            return model_embedding.vector_search(
+                embedding.vector, queryset, threshold
+            ).exclude(pk=self.pk)
+
         return type(self).objects.none()
 
 
