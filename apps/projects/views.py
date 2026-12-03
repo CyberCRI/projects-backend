@@ -347,6 +347,10 @@ class ProjectViewSet(
                                     "slug": {"type": "string"},
                                     "title": {"type": "string"},
                                     "life_status": {"type": "string"},
+                                    "updated_at": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                    },
                                 },
                             },
                         },
@@ -387,17 +391,19 @@ class ProjectViewSet(
                 "projects__slug",
                 "projects__title",
                 "projects__life_status",
+                "projects__updated_at",
             )
             .distinct()
             .order_by("owner_email", "projects__slug")
         )
-        for email, project_id, slug, title, life_status in rows:
+        for email, project_id, slug, title, life_status, updated_at in rows:
             results[email].append(
                 {
                     "id": project_id,
                     "slug": slug,
                     "title": title,
                     "life_status": life_status,
+                    "updated_at": updated_at.isoformat(),
                 }
             )
         return Response({"results": results})
