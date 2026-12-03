@@ -1,5 +1,6 @@
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
+from django.utils import timezone
 
 from apps.announcements.models import Announcement
 from apps.feedbacks.models import Comment
@@ -10,6 +11,8 @@ from apps.projects.models import (
     LinkedProject,
     Location,
     Project,
+    ProjectTab,
+    ProjectTabItem,
 )
 from apps.projects.tasks import sync_project_tabs
 
@@ -156,6 +159,35 @@ def on_announcement_delete(
     project = instance.project
     project._change_reason = "Removed announcement"
     project.save()
+
+
+def touch_project(project_id: int):
+    """Bump `Project.updated_at` without `save()`.
+
+    No history version, no `post_save` (so no template tab sync), and a no-op
+    when the project itself is being deleted.
+    """
+    Project.objects.filter(pk=project_id).update(updated_at=timezone.now())
+
+
+@receiver(post_save, sender="projects.ProjectTab")
+@receiver(post_delete, sender="projects.ProjectTab")
+def on_project_tab_change(sender: type[ProjectTab], instance: ProjectTab, **kwargs):
+    touch_project(instance.project_id)
+
+
+@receiver(post_save, sender="projects.ProjectTabItem")
+@receiver(post_delete, sender="projects.ProjectTabItem")
+def on_project_tab_item_change(
+    sender: type[ProjectTabItem], instance: ProjectTabItem, **kwargs
+):
+    project_id = (
+        ProjectTab.objects.filter(pk=instance.tab_id)
+        .values_list("project_id", flat=True)
+        .first()
+    )
+    if project_id:
+        touch_project(project_id)
 
 
 @receiver(post_save, sender="projects.Project")

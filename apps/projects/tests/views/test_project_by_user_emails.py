@@ -71,6 +71,7 @@ class ProjectsByUserEmailsTestCase(JwtAPITestCase):
                 "not-an-email",
             },
         )
+        self.project.refresh_from_db()
         self.assertEqual(
             results["single.owner@example.org"],
             [
@@ -79,6 +80,7 @@ class ProjectsByUserEmailsTestCase(JwtAPITestCase):
                     "slug": self.project.slug,
                     "title": self.project.title,
                     "life_status": self.project.life_status,
+                    "updated_at": self.project.updated_at.isoformat(),
                 }
             ],
         )
