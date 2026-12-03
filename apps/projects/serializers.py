@@ -593,8 +593,13 @@ class ProjectAddTeamMembersSerializer(serializers.Serializer):
         user = request.user if request else None
         if not user or not users or user.is_superuser:
             return users
-        visible = user.get_user_queryset().filter(pk__in=[user.pk for user in users])
-        if any(user not in visible for user in users):
+        users_pks = {u.pk for u in users}
+        visible_pks = set(
+            user.get_user_queryset()
+            .filter(pk__in=users_pks)
+            .values_list("pk", flat=True)
+        )
+        if users_pks != visible_pks:
             raise AddProjectTeamMemberPermissionError
         return users
 
@@ -605,10 +610,13 @@ class ProjectAddTeamMembersSerializer(serializers.Serializer):
         user = request.user if request else None
         if not user or not people_groups or user.is_superuser:
             return people_groups
-        managed_groups = user.get_managed_groups().filter(
-            pk__in=[people_group.pk for people_group in people_groups]
+        people_groups_pks = {people_group.pk for people_group in people_groups}
+        managed_pks = set(
+            user.get_managed_groups()
+            .filter(pk__in=people_groups_pks)
+            .values_list("pk", flat=True)
         )
-        if any(people_group not in managed_groups for people_group in people_groups):
+        if people_groups_pks != managed_pks:
             raise AddProjectTeamGroupPermissionError
         return people_groups
 
