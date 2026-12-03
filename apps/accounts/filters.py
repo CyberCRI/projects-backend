@@ -9,13 +9,23 @@ class PeopleGroupFilter(filters.FilterSet):
     organizations = MultiValueCharFilter(method="filter_organizations")
     type = MultiValueCharFilter(field_name="type", lookup_expr="in")
     is_root = filters.BooleanFilter(field_name="is_root")
+    managed_groups = filters.BooleanFilter(method="filter_managed_groups")
 
     def filter_organizations(self, queryset, name, value):
         return queryset.filter(organization__code__in=value)
 
+    def filter_managed_groups(self, queryset, name, value):
+        """Keep only the groups the user can add to a project's team."""
+        if not value:
+            return queryset
+        user = getattr(self.request, "user", None)
+        if not user or user.is_anonymous:
+            return queryset.none()
+        return queryset.filter(id__in=user.get_managed_groups())
+
     class Meta:
         model = PeopleGroup
-        fields = ["organizations", "type", "is_root"]
+        fields = ["organizations", "type", "is_root", "managed_groups"]
 
 
 class UserFilter(filters.FilterSet):

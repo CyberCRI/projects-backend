@@ -46,6 +46,8 @@ from services.translator.serializers import (
 )
 
 from .exceptions import (
+    AddProjectTeamGroupPermissionError,
+    AddProjectTeamMemberPermissionError,
     AddProjectToOrganizationPermissionError,
     EmptyProjectDescriptionError,
     LinkProjectToSelfError,
@@ -585,6 +587,56 @@ class ProjectAddTeamMembersSerializer(serializers.Serializer):
     reviewer_groups = PeopleGroupLightSerializerPrimaryKeyRelatedField(
         many=True, required=False, queryset=PeopleGroup.objects.all()
     )
+
+    def _validate_users(self, users: list[ProjectUser]) -> list[ProjectUser]:
+        request = self.context.get("request")
+        user = request.user if request else None
+        if not user or not users or user.is_superuser:
+            return users
+        users_pks = {u.pk for u in users}
+        visible_pks = set(
+            user.get_user_queryset()
+            .filter(pk__in=users_pks)
+            .values_list("pk", flat=True)
+        )
+        if users_pks != visible_pks:
+            raise AddProjectTeamMemberPermissionError
+        return users
+
+    def _validate_people_groups(
+        self, people_groups: list[PeopleGroup]
+    ) -> list[PeopleGroup]:
+        request = self.context.get("request")
+        user = request.user if request else None
+        if not user or not people_groups or user.is_superuser:
+            return people_groups
+        people_groups_pks = {people_group.pk for people_group in people_groups}
+        managed_pks = set(
+            user.get_managed_groups()
+            .filter(pk__in=people_groups_pks)
+            .values_list("pk", flat=True)
+        )
+        if people_groups_pks != managed_pks:
+            raise AddProjectTeamGroupPermissionError
+        return people_groups
+
+    def validate_members(self, value: list[ProjectUser]) -> list[ProjectUser]:
+        return self._validate_users(value)
+
+    def validate_owners(self, value: list[ProjectUser]) -> list[ProjectUser]:
+        return self._validate_users(value)
+
+    def validate_reviewers(self, value: list[ProjectUser]) -> list[ProjectUser]:
+        return self._validate_users(value)
+
+    def validate_member_groups(self, value: list[PeopleGroup]) -> list[PeopleGroup]:
+        return self._validate_people_groups(value)
+
+    def validate_owner_groups(self, value: list[PeopleGroup]) -> list[PeopleGroup]:
+        return self._validate_people_groups(value)
+
+    def validate_reviewer_groups(self, value: list[PeopleGroup]) -> list[PeopleGroup]:
+        return self._validate_people_groups(value)
 
     def add_user(
         self, user: ProjectUser, project: Project, group: Group, role: str

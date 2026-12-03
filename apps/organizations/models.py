@@ -222,6 +222,7 @@ class Organization(
             ("duplicate_project", "Can duplicate a project"),
             ("change_locked_project", "Can update a locked project"),
             ("manage_accessrequest", "Can manage access requests"),
+            ("add_groups_to_project", "Can add groups to a project's team"),
             *get_permissions_from_subscopes(subscopes),
             *get_write_permissions_from_subscopes(write_only_subscopes),
         )

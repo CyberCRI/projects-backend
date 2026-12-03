@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 17:14+0100\n"
+"POT-Creation-Date: 2026-11-27 15:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -236,7 +236,7 @@ msgid "You don't have the permission to follow this project : {project_title}"
 msgstr ""
 "Sie haben keine Berechtigung, diesem Projekt zu folgen: {project_title}"
 
-#: apps/feedbacks/exceptions.py:45 apps/projects/exceptions.py:128
+#: apps/feedbacks/exceptions.py:45 apps/projects/exceptions.py:140
 msgid "You cannot reply to a reply"
 msgstr "Sie können nicht auf eine Antwort antworten"
 
@@ -1569,38 +1569,46 @@ msgstr ""
 "Sie haben nicht die Rechte, ein Projekt in dieser Organisation hinzuzufügen"
 
 #: apps/projects/exceptions.py:38
+msgid "You do not have the rights to add this user to the project"
+msgstr "Sie haben nicht die Rechte, diesen Benutzer zum Projekt hinzuzufügen"
+
+#: apps/projects/exceptions.py:44
+msgid "You do not have the rights to add this group to the project"
+msgstr "Sie haben nicht die Rechte, diese Gruppe zum Projekt hinzuzufügen"
+
+#: apps/projects/exceptions.py:50
 msgid "You cannot modify a locked project"
 msgstr "Sie können ein gesperrtes Projekt nicht ändern"
 
-#: apps/projects/exceptions.py:47
+#: apps/projects/exceptions.py:59
 msgid "The organizations parameter is mandatory"
 msgstr "Der Parameter 'Organisationen' ist obligatorisch"
 
-#: apps/projects/exceptions.py:53
+#: apps/projects/exceptions.py:65
 msgid "This user is the owner of several projects"
 msgstr "Dieser Benutzer ist Eigentümer mehrerer Projekte"
 
-#: apps/projects/exceptions.py:59
+#: apps/projects/exceptions.py:71
 msgid "The project does not belong to any of the given organizations"
 msgstr "Das Projekt gehört keiner der angegebenen Organisationen an"
 
-#: apps/projects/exceptions.py:80
+#: apps/projects/exceptions.py:92
 msgid "You cannot remove all the owners of a project"
 msgstr "Sie können nicht alle Eigentümer eines Projekts entfernen"
 
-#: apps/projects/exceptions.py:86
+#: apps/projects/exceptions.py:98
 msgid "A project must belong to at least one organization"
 msgstr "Ein Projekt muss mindestens einer Organisation angehören"
 
-#: apps/projects/exceptions.py:92
+#: apps/projects/exceptions.py:104
 msgid "Only a reviewer can change this project's visibility"
 msgstr "Nur ein Gutachter kann die Sichtbarkeit dieses Projekts ändern"
 
-#: apps/projects/exceptions.py:98
+#: apps/projects/exceptions.py:110
 msgid "You cannot empty the description of a project"
 msgstr "Sie können die Beschreibung eines Projekts nicht leeren"
 
-#: apps/projects/exceptions.py:105
+#: apps/projects/exceptions.py:117
 msgid ""
 "A project cannot be in a category if it doesn't belong to one of the "
 "project's organizations"
@@ -1608,21 +1616,21 @@ msgstr ""
 "Ein Projekt kann sich nicht in einer Kategorie befinden, wenn es keiner der "
 "Organisationen des Projekts angehört"
 
-#: apps/projects/exceptions.py:112
+#: apps/projects/exceptions.py:124
 msgid "A project can't be linked to itself"
 msgstr "Ein Projekt kann nicht mit sich selbst verknüpft werden"
 
-#: apps/projects/exceptions.py:117
+#: apps/projects/exceptions.py:129
 #, python-brace-format
 msgid "The project '{project_title}' can't be linked to itself"
 msgstr ""
 "Das Projekt '{project_title}' kann nicht mit sich selbst verknüpft werden"
 
-#: apps/projects/exceptions.py:134
+#: apps/projects/exceptions.py:146
 msgid "A message cannot be a reply to itself"
 msgstr "Eine Nachricht kann keine Antwort auf sich selbst sein"
 
-#: apps/projects/exceptions.py:140
+#: apps/projects/exceptions.py:152
 msgid "You cannot change the type of a project's tab"
 msgstr "Sie können den Typ eines Projekt-Tabs nicht ändern"
 

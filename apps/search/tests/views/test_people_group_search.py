@@ -176,3 +176,45 @@ class PeopleGroupSearchTestCase(JwtAPITestCase, SearchTestCaseMixin):
             {group["people_group"]["id"] for group in content},
             {self.public_people_group_2.id},
         )
+
+    @parameterized.expand(
+        [
+            (TestRoles.ANONYMOUS, ()),
+            (TestRoles.DEFAULT, ()),
+            (TestRoles.SUPERADMIN, ("public_1", "private", "org", "member")),
+            (TestRoles.ORG_ADMIN, ("public_1", "private", "org", "member")),
+            (TestRoles.ORG_FACILITATOR, ("public_1", "private", "org", "member")),
+            (TestRoles.ORG_USER, ()),
+            (TestRoles.ORG_VIEWER, ()),
+            (TestRoles.GROUP_LEADER, ("member",)),
+            (TestRoles.GROUP_MANAGER, ("member",)),
+            (TestRoles.GROUP_MEMBER, ()),
+        ]
+    )
+    @patch("apps.search.interface.OpenSearchService.multi_match_prefix_search")
+    def test_filter_managed_groups(self, role, retrieved_groups, mocked_search):
+        mocked_search.return_value = self.opensearch_search_objects_mocked_return(
+            search_objects=[self.search_objects[group] for group in retrieved_groups],
+            query="opensearch",
+        )
+        user = self.get_parameterized_test_user(
+            role, instances=[self.member_people_group]
+        )
+        self.client.force_authenticate(user)
+        response = self.client.get(
+            reverse(
+                "Search-search",
+                args=(self.organization.code, "opensearch"),
+                query={"types": "people_group", "managed_groups": "true"},
+            )
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertSetEqual(
+            set(mocked_search.call_args.kwargs["search_object_id"]),
+            {self.search_objects[group].id for group in retrieved_groups},
+        )
+        content = response.json()["results"]
+        self.assertSetEqual(
+            {group["people_group"]["id"] for group in content},
+            {self.groups[group].id for group in retrieved_groups},
+        )
