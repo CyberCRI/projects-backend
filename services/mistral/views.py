@@ -29,7 +29,6 @@ from .models import (
     GroupEmbedding,
     ProjectEmbedding,
     UserEmbedding,
-    UserProjectsEmbedding,
 )
 
 
@@ -337,7 +336,6 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
             )
         else:
             projects_qs = self.request.user.similars(
-                name=UserProjectsEmbedding.item.field.related_query_name(),
                 queryset=projects_qs,
                 model_embedding=ProjectEmbedding,
             )

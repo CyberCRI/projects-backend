@@ -535,17 +535,17 @@ class HasEmbedding:
     ) -> BaseManager[Self]:
         """return similars documents"""
         embedding = self.get_embedding(name)
-        if embedding:
-            model_embedding = model_embedding or self.get_model_embedding(name)
-            queryset = queryset or type(self).objects.all()
+        queryset = queryset or type(self).objects.all()
 
-            qs = model_embedding.vector_search(embedding.embedding, queryset, threshold)
-            # fi queryset is same as model, exclude it
-            if queryset.model is type(self):
-                qs = qs.exclude(pk=self.pk)
-            return qs
+        if not embedding:
+            return queryset.none()
 
-        return type(self).objects.none()
+        model_embedding = model_embedding or self.get_model_embedding(name)
+        qs = model_embedding.vector_search(embedding.embedding, queryset, threshold)
+        # fi queryset is same as model, exclude it
+        if queryset.model is type(self):
+            qs = qs.exclude(pk=self.pk)
+        return qs
 
 
 class HasRelatedLocationContent:
