@@ -533,7 +533,7 @@ class HasEmbedding:
             model_embedding = type(self).embedding.related.related_model
             queryset = type(self).objects.all()
             return model_embedding.vector_search(
-                embedding.vector, queryset, threshold
+                embedding.embedding, queryset, threshold
             ).exclude(pk=self.pk)
 
         return type(self).objects.none()
