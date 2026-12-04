@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from apps.accounts.models import ProjectUser
     from apps.organizations.models import Organization
     from apps.projects.models import Project
+    from services.mistral.models import MistralEmbedding
 
 
 class OrganizationRelated:
@@ -511,30 +512,38 @@ class HasRelatedModules:
 
 
 class HasEmbedding:
-    def get_model_embedding(self):
-        return type(self).embedding.related.related_model
+    def get_model_embedding(self, name="embedding") -> type["MistralEmbedding"]:
+        return getattr(type(self), name).related.related_model
 
-    def get_embedding(self):
-        if getattr(self, "embedding", None):
-            return self.embedding
-        return None
+    def get_embedding(self, name="embedding"):
+        return getattr(self, name, None)
 
-    def vectorize(self):
-        embedding = self.get_embedding()
+    def vectorize(self, name="embedding"):
+        embedding = self.get_embedding(name)
         if not embedding:
-            self.embedding = self.get_model_embedding()(item=self)
+            self.embedding = self.get_model_embedding(name)(item=self)
             self.embedding.save()
         self.embedding.vectorize()
 
-    def similars(self, threshold: float = 0.15) -> BaseManager[Self]:
+    def similars(
+        self,
+        *,
+        threshold: float = 0.15,
+        queryset: BaseManager[Model] | None = None,
+        model_embedding: type["MistralEmbedding"] | None = None,
+        name="embedding",
+    ) -> BaseManager[Self]:
         """return similars documents"""
-        embedding = self.get_embedding()
+        embedding = self.get_embedding(name)
         if embedding:
-            model_embedding = type(self).embedding.related.related_model
-            queryset = type(self).objects.all()
-            return model_embedding.vector_search(
-                embedding.embedding, queryset, threshold
-            ).exclude(pk=self.pk)
+            model_embedding = model_embedding or self.get_model_embedding(name)
+            queryset = queryset or type(self).objects.all()
+
+            qs = model_embedding.vector_search(embedding.embedding, queryset, threshold)
+            # fi queryset is same as model, exclude it
+            if queryset.model is type(self):
+                qs = qs.exclude(pk=self.pk)
+            return qs
 
         return type(self).objects.none()
 

@@ -25,7 +25,7 @@ from services.crisalid.filters import DocumentFilter
 from services.crisalid.models.document import Document, DocumentTypeCentralized
 from services.crisalid.serializers import DocumentLightSerializer
 
-from .models import ProjectEmbedding, UserEmbedding
+from .models import GroupEmbedding, ProjectEmbedding, UserEmbedding
 
 
 class RecommendationsViewset(
@@ -291,29 +291,27 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
 
     def _recommendations(
         self,
-        model: BaseManager[Model],
+        queryset: BaseManager[Model],
         serializer_class: type[ModelSerializer],
         /,
         query_filter: type[FilterSet] | None = None,
-        instance: Model | None = None,
     ):
-        qs = instance.similars() if instance else model
 
         if query_filter:
             filterset = query_filter(
                 data=self.request.query_params,
-                queryset=qs,
+                queryset=queryset,
                 request=self.request,
             )
             if not filterset.is_valid():
                 return Response(filterset.errors, status=400)
-            qs = filterset.qs
+            queryset = filterset.qs
 
-        qs = OrderingFilter().filter_queryset(self.request, qs, self)
+        queryset = OrderingFilter().filter_queryset(self.request, queryset, self)
 
         return self.get_paginated_response(
             serializer_class(
-                self.paginate_queryset(qs),
+                self.paginate_queryset(queryset),
                 many=True,
                 context=self.get_serializer_context(),
             ).data
@@ -325,8 +323,21 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
         url_name="projects",
     )
     def projects(self, request, *args, **kwargs):
+        projects_qs = self.organization.modules_by_user(self.request.user).projects()
+
+        if self.request.user.is_researcher():
+            projects_qs = self.request.user.researcher.similars(
+                queryset=projects_qs,
+                model_embedding=ProjectEmbedding,
+            )
+        else:
+            projects_qs = self.request.user.similars(
+                queryset=projects_qs,
+                model_embedding=ProjectEmbedding,
+            )
+
         return self._recommendations(
-            self.organization.modules_by_user(self.request.user).projects(),
+            projects_qs,
             ProjectLightSerializer,
             ProjectFilter,
         )
@@ -357,9 +368,21 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
         url_name="groups",
     )
     def groups(self, request, *args, **kwargs):
+        groups_qs = self.organization.modules_by_user(self.request.user).groups()
+
+        if self.request.user.is_researcher():
+            groups_qs = self.request.user.researcher.similars(
+                queryset=groups_qs,
+                model_embedding=GroupEmbedding,
+            )
+        else:
+            groups_qs = self.request.user.similars(
+                queryset=groups_qs,
+                model_embedding=GroupEmbedding,
+            )
 
         return self._recommendations(
-            self.organization.modules_by_user(self.request.user).groups(),
+            groups_qs,
             PeopleGroupLightSerializer,
             PeopleGroupFilter,
         )
