@@ -1,6 +1,7 @@
 from django_filters import rest_framework as filters
 
 from services.crisalid.models.award import Award, AwardContributor
+from services.crisalid.models.document import Document
 from services.crisalid.models.funding import Funding
 from services.crisalid.models.journal import Journal
 from services.crisalid.models.organization import AuthorityOrganization
@@ -12,6 +13,45 @@ from services.crisalid.models.structure import (
     StructureRelation,
 )
 from services.crisalid.models.teaching import Teaching
+
+
+class DocumentFilter(filters.FilterSet):
+    title = filters.CharFilter(lookup_expr="icontains")
+    description = filters.CharFilter(lookup_expr="icontains")
+
+    document_type = filters.MultipleChoiceFilter(
+        choices=Document.DocumentType.choices,
+    )
+
+    publication_date = filters.DateFilter()
+    publication_date_after = filters.DateFilter(
+        field_name="publication_date",
+        lookup_expr="gte",
+    )
+    publication_date_before = filters.DateFilter(
+        field_name="publication_date",
+        lookup_expr="lte",
+    )
+
+    contributors = filters.NumberFilter(
+        field_name="contributors__id",
+    )
+
+    affiliations = filters.NumberFilter(
+        field_name="affiliations__id",
+    )
+
+    domains = filters.NumberFilter(
+        field_name="domains__id",
+    )
+
+    journals = filters.NumberFilter(
+        field_name="journals__id",
+    )
+
+    class Meta:
+        model = Document
+        fields = []
 
 
 class PatentFilter(filters.FilterSet):
