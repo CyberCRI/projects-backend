@@ -296,6 +296,7 @@ class PeopleGroup(
 class ProjectUser(
     HasRelatedModules,
     HasAutoTranslatedFields,
+    HasEmbedding,
     HasMultipleIDs,
     HasOwner,
     OrganizationRelated,
@@ -805,6 +806,9 @@ class ProjectUser(
         score.set_score()
         return score
 
+    def is_researcher(self) -> bool:
+        return hasattr(self, "researcher")
+
 
 class UserScore(models.Model):
     user = models.OneToOneField(
@@ -1067,6 +1071,9 @@ class AnonymousUser:
         return Skill.objects.filter(
             user__privacy_settings__skills=PrivacySettings.PrivacyChoices.PUBLIC
         )
+
+    def is_researcher(self):
+        return False
 
 
 class InvitationUser(AnonymousUser):

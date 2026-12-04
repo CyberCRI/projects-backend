@@ -337,8 +337,15 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
         url_name="users",
     )
     def users(self, request, *args, **kwargs):
+        if self.request.user.is_researcher():
+            users = self.request.user.similars()
+        else:
+            users = ProjectUser.objects.filter(
+                researcher__pk__in=self.request.user.researcher.similars()
+            )
+
         return self._recommendations(
-            self.organization.modules_by_user(self.request.user).users(),
+            users,
             UserLightSerializer,
             UserFilter,
         )
