@@ -25,7 +25,12 @@ from services.crisalid.filters import DocumentFilter
 from services.crisalid.models.document import Document, DocumentTypeCentralized
 from services.crisalid.serializers import DocumentLightSerializer
 
-from .models import GroupEmbedding, ProjectEmbedding, UserEmbedding
+from .models import (
+    GroupEmbedding,
+    ProjectEmbedding,
+    UserEmbedding,
+    UserProjectsEmbedding,
+)
 
 
 class RecommendationsViewset(
@@ -332,6 +337,7 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
             )
         else:
             projects_qs = self.request.user.similars(
+                name=UserProjectsEmbedding.item.field.related_query_name(),
                 queryset=projects_qs,
                 model_embedding=ProjectEmbedding,
             )
