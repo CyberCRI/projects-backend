@@ -4,6 +4,7 @@ from django.db.models.manager import BaseManager
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend, FilterSet
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
+from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter
 from rest_framework.response import Response
@@ -13,17 +14,22 @@ from rest_framework.viewsets import GenericViewSet
 from apps.accounts.filters import PeopleGroupFilter, UserFilter
 from apps.accounts.models import ProjectUser
 from apps.accounts.serializers import PeopleGroupLightSerializer, UserLightSerializer
-from apps.accounts.views import UserViewSet
+from apps.accounts.views import PeopleGroupViewSet, UserViewSet
 from apps.commons.cache import redis_cache_viewset_method
 from apps.commons.permissions import ReadOnly
-from apps.commons.views import MultipleIDViewsetMixin, NestedOrganizationViewMixins
+from apps.commons.views import (
+    MultipleIDViewsetMixin,
+    NestedOrganizationViewMixins,
+    QuerySerializersMixin,
+)
 from apps.projects.filters import ProjectFilter
 from apps.projects.models import Project
 from apps.projects.serializers import ProjectLightSerializer
 from apps.projects.views import ProjectViewSet
 from services.crisalid.filters import DocumentFilter
 from services.crisalid.models.document import Document, DocumentTypeCentralized
-from services.crisalid.serializers import DocumentLightSerializer
+from services.crisalid.serializers import DocumentSerializer
+from services.crisalid.views import AbstractDocumentViewSet
 
 from .models import (
     GroupEmbedding,
@@ -282,7 +288,9 @@ class UserRecommendationsViewset(RecommendationsViewset):
         return queryset.order_by("-score__score")
 
 
-class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
+class RecommendationsViewSetV2(
+    QuerySerializersMixin, NestedOrganizationViewMixins, GenericViewSet
+):
     filter_backends = [DjangoFilterBackend]
     permission_classes = [ReadOnly]
     filterset_class = None
@@ -293,12 +301,24 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
         *ProjectViewSet.ordering_fields,
     ]
 
+    @property
+    def _threshold(self):
+        """get queryparams threshold for similarity"""
+
+        threshold = self.request.query_params.get("threshold", None)
+
+        if threshold:
+            return float(threshold)
+        return None
+
     def _recommendations(
         self,
         queryset: BaseManager[Model],
         serializer_class: type[ModelSerializer],
         /,
         query_filter: type[FilterSet] | None = None,
+        # type from type[QuerySerializersMixin.query_serializers]
+        query_serializers: dict[str, type[serializers.Serializer]] = None,
     ):
 
         if query_filter:
@@ -312,6 +332,10 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
             queryset = filterset.qs
 
         queryset = OrderingFilter().filter_queryset(self.request, queryset, self)
+
+        self.serializer_class = serializer_class
+        self.query_serializers = query_serializers
+        serializer_class = self.get_serializer_class()
 
         return self.get_paginated_response(
             serializer_class(
@@ -331,19 +355,23 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
 
         if self.request.user.is_researcher():
             projects_qs = self.request.user.researcher.similars(
+                threshold=self._threshold,
                 queryset=projects_qs,
                 model_embedding=ProjectEmbedding,
             )
         else:
             projects_qs = self.request.user.similars(
+                threshold=self._threshold,
                 queryset=projects_qs,
                 model_embedding=ProjectEmbedding,
             )
 
+        query_serializers = ProjectViewSet.query_serializers
         return self._recommendations(
             projects_qs,
             ProjectLightSerializer,
             ProjectFilter,
+            query_serializers=query_serializers,
         )
 
     @action(
@@ -356,18 +384,24 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
             # find user similars by researcher similars
             users_qs = ProjectUser.objects.filter(
                 researcher__pk__in=self.request.user.researcher.similars(
-                    self.organization.modules_by_user(self.request.user).researcher()
+                    threshold=self._threshold,
+                    queryset=self.organization.modules_by_user(
+                        self.request.user
+                    ).researcher(),
                 )
             )
         else:
             users_qs = self.request.user.similars(
-                queryset=self.organization.modules_by_user(self.request.user).users()
+                threshold=self._threshold,
+                queryset=self.organization.modules_by_user(self.request.user).users(),
             )
 
+        query_serializers = UserViewSet.query_serializers
         return self._recommendations(
             users_qs,
             UserLightSerializer,
             UserFilter,
+            query_serializers=query_serializers,
         )
 
     @action(
@@ -380,19 +414,23 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
 
         if self.request.user.is_researcher():
             groups_qs = self.request.user.researcher.similars(
+                threshold=self._threshold,
                 queryset=groups_qs,
                 model_embedding=GroupEmbedding,
             )
         else:
             groups_qs = self.request.user.similars(
+                threshold=self._threshold,
                 queryset=groups_qs,
                 model_embedding=GroupEmbedding,
             )
 
+        query_serializers = PeopleGroupViewSet.query_serializers
         return self._recommendations(
             groups_qs,
             PeopleGroupLightSerializer,
             PeopleGroupFilter,
+            query_serializers=query_serializers,
         )
 
     @action(
@@ -406,6 +444,7 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
         The `count` parameter specifies the number of results to return.
         The `pool` parameter specifies the number of results among which to choose the final results.
         """
+        query_serializers = AbstractDocumentViewSet.query_serializers
 
         return self._recommendations(
             Document.objects.filter(
@@ -414,6 +453,7 @@ class RecommendationsViewSetV2(NestedOrganizationViewMixins, GenericViewSet):
                 ).researchers(),
                 document_type__in=DocumentTypeCentralized.publications,
             ),
-            DocumentLightSerializer,
+            DocumentSerializer,
             DocumentFilter,
+            query_serializers=query_serializers,
         )

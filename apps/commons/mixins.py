@@ -528,12 +528,15 @@ class HasEmbedding:
     def similars(
         self,
         *,
-        threshold: float = 0.15,
+        threshold: float | None = None,
         queryset: BaseManager[Model] | None = None,
         model_embedding: type["MistralEmbedding"] | None = None,
         name="embedding",
     ) -> BaseManager[Self]:
         """return similars documents"""
+
+        threshold = threshold if threshold is not None else 0.15
+
         embedding = self.get_embedding(name)
         queryset = queryset if queryset is not None else type(self).objects.all()
 

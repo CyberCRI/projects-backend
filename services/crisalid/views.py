@@ -58,6 +58,7 @@ from services.crisalid.serializers import (
     CitationSerializer,
     CollaborationSerializer,
     DocumentAnalyticsSerializer,
+    DocumentLightSerializer,
     DocumentSerializer,
     FundingLightSerializer,
     FundingSerializer,
@@ -126,10 +127,11 @@ OPENAPI_PARAMTERS_DOCUMENTS = [
         ],
     ),
 )
-class AbstractDocumentViewSet(viewsets.ReadOnlyModelViewSet):
+class AbstractDocumentViewSet(QuerySerializersMixin, viewsets.ReadOnlyModelViewSet):
     """Abstract class to get documents info from documents types"""
 
     serializer_class = DocumentSerializer
+    query_serializers = {"light": DocumentLightSerializer}
 
     def filter_roles(self, queryset, roles_enabled=True):
         # filter only by roles (author, co-authors ...ect)
