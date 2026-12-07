@@ -313,59 +313,120 @@ class KeycloakService:
     def get_user_groups(cls, keycloak_account: KeycloakAccount) -> list[dict[str, str]]:
         return cls.service().get_user_groups(keycloak_account.keycloak_id)
 
+    # Generic keycloak group helpers, based on group paths
+
     @classmethod
-    def get_organization_group(cls, organization: Organization) -> dict[str, str]:
+    def _get_group(cls, path: str) -> dict | None:
         try:
-            return cls.service().get_group_by_path(
-                f"/organizations/{organization.code}"
-            )
+            return cls.service().get_group_by_path(path)
         except KeycloakGetError:
             return None
 
     @classmethod
-    def create_organization_group(cls, organization: Organization) -> str:
+    def _get_or_create_group(cls, path: str) -> dict:
+        """
+        Get or create a keycloak group from its path, creating missing parents.
+
+        Keycloak groups are never deleted from Projects: they might be used by
+        other applications.
+        """
+        group = cls._get_group(path)
+        if group:
+            return group
+        parent_path, _, name = path.rstrip("/").rpartition("/")
+        parent = cls._get_or_create_group(parent_path) if parent_path else None
         service = cls.service()
-        try:
-            parent = service.get_group_by_path("/organizations")
-        except KeycloakGetError:
-            service.create_group({"name": "organizations", "path": "/organizations"})
-            parent = service.get_group_by_path("/organizations")
-        path = f"/organizations/{organization.code}"
-        return service.create_group(
-            {"name": organization.code, "path": path},
-            parent=parent["id"],
+        service.create_group(
+            {"name": name, "path": path},
+            parent=parent["id"] if parent else None,
             skip_exists=True,
         )
+        return service.get_group_by_path(path)
+
+    @classmethod
+    def _add_user_to_group(cls, keycloak_account: KeycloakAccount, path: str) -> None:
+        group = cls._get_or_create_group(path)
+        with suppress(KeycloakPutError):
+            cls.service().group_user_add(
+                user_id=keycloak_account.keycloak_id, group_id=group["id"]
+            )
+
+    @classmethod
+    def _remove_user_from_group(
+        cls, keycloak_account: KeycloakAccount, path: str
+    ) -> None:
+        # Nothing to remove if the group does not exist: do not create it
+        group = cls._get_group(path)
+        if not group:
+            return
+        with suppress(KeycloakDeleteError):
+            cls.service().group_user_remove(
+                user_id=keycloak_account.keycloak_id, group_id=group["id"]
+            )
+
+    @staticmethod
+    def get_organization_path(organization: Organization) -> str:
+        return f"/organizations/{organization.code}"
+
+    @classmethod
+    def get_organization_group(cls, organization: Organization) -> dict | None:
+        return cls._get_group(cls.get_organization_path(organization))
+
+    @classmethod
+    def create_organization_group(cls, organization: Organization) -> str:
+        """Get or create the organization group and return its id."""
+        return cls._get_or_create_group(cls.get_organization_path(organization))["id"]
 
     @classmethod
     def add_user_to_organization_group(
         cls, keycloak_account: KeycloakAccount, organization: Organization
     ) -> None:
-        service = cls.service()
-        try:
-            group = service.get_group_by_path(f"/organizations/{organization.code}")
-        except KeycloakGetError:
-            cls.create_organization_group(organization)
-            group = service.get_group_by_path(f"/organizations/{organization.code}")
-        with suppress(KeycloakPutError):
-            service.group_user_add(
-                user_id=keycloak_account.keycloak_id, group_id=group["id"]
-            )
+        cls._add_user_to_group(
+            keycloak_account, cls.get_organization_path(organization)
+        )
 
     @classmethod
     def remove_user_from_organization_group(
         cls, keycloak_account: KeycloakAccount, organization: Organization
     ) -> None:
-        service = cls.service()
-        try:
-            group = service.get_group_by_path(f"/organizations/{organization.code}")
-        except KeycloakGetError:
-            cls.create_organization_group(organization)
-            group = service.get_group_by_path(f"/organizations/{organization.code}")
-        with suppress(KeycloakDeleteError):
-            service.group_user_remove(
-                user_id=keycloak_account.keycloak_id, group_id=group["id"]
-            )
+        cls._remove_user_from_group(
+            keycloak_account, cls.get_organization_path(organization)
+        )
+
+    @classmethod
+    def get_people_group_path(cls, people_group: "PeopleGroup") -> str | None:
+        if not people_group.keycloak_code or not people_group.organization:
+            return None
+        organization_path = cls.get_organization_path(people_group.organization)
+        return f"{organization_path}/{people_group.keycloak_code}"
+
+    @classmethod
+    def get_people_group_group(cls, people_group: "PeopleGroup") -> dict | None:
+        path = cls.get_people_group_path(people_group)
+        return cls._get_group(path) if path else None
+
+    @classmethod
+    def get_or_create_people_group_group(
+        cls, people_group: "PeopleGroup"
+    ) -> dict | None:
+        path = cls.get_people_group_path(people_group)
+        return cls._get_or_create_group(path) if path else None
+
+    @classmethod
+    def add_user_to_people_group_group(
+        cls, keycloak_account: KeycloakAccount, people_group: "PeopleGroup"
+    ) -> None:
+        path = cls.get_people_group_path(people_group)
+        if path:
+            cls._add_user_to_group(keycloak_account, path)
+
+    @classmethod
+    def remove_user_from_people_group_group(
+        cls, keycloak_account: KeycloakAccount, people_group: "PeopleGroup"
+    ) -> None:
+        path = cls.get_people_group_path(people_group)
+        if path:
+            cls._remove_user_from_group(keycloak_account, path)
 
     @staticmethod
     def parse_organization_group_path(
