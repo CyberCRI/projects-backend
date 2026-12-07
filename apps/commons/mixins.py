@@ -535,12 +535,16 @@ class HasEmbedding:
     ) -> BaseManager[Self]:
         """return similars documents"""
         embedding = self.get_embedding(name)
-        queryset = queryset or type(self).objects.all()
+        queryset = queryset if queryset is not None else type(self).objects.all()
 
         if not embedding:
             return queryset.none()
 
-        model_embedding = model_embedding or self.get_model_embedding(name)
+        model_embedding = (
+            model_embedding
+            if model_embedding is not None
+            else self.get_model_embedding(name)
+        )
         qs = model_embedding.vector_search(embedding.embedding, queryset, threshold)
         # fi queryset is same as model, exclude it
         if queryset.model is type(self):
