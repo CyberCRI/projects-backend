@@ -44,6 +44,17 @@ SECRET_KEY = os.getenv(
     "SECRET_KEY", "django-insecure-avpvgpdtjjm28+*z#$(t0l70u*qv7cqz4e8)r2j99hxxi@p!6$"
 )  # noqa: S105
 
+# AES-256 keys (32 bytes, urlsafe base64) used to encrypt secrets stored in the
+# database, comma separated. The first key encrypts new values, older keys are only
+# kept to decrypt the values they encrypted until they are rotated. See
+# apps/commons/encryption.py to generate and rotate keys.
+# No default: it must be set in every deployed environment.
+FIELD_ENCRYPTION_KEYS = [
+    key.strip()
+    for key in os.getenv("FIELD_ENCRYPTION_KEYS", "").split(",")
+    if key.strip()
+]
+
 _BEHIND_HTTPS_PROXY = os.getenv("BEHIND_HTTPS_PROXY", "False") == "True"
 CSRF_COOKIE_SECURE = _BEHIND_HTTPS_PROXY
 SESSION_COOKIE_SECURE = _BEHIND_HTTPS_PROXY
