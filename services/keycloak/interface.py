@@ -29,7 +29,7 @@ from .exceptions import (
 from .models import KeycloakAccount
 
 if TYPE_CHECKING:
-    from apps.accounts.models import ProjectUser
+    from apps.accounts.models import PeopleGroup, ProjectUser
 
 
 logger = logging.getLogger(__name__)
@@ -37,8 +37,9 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class KeycloakGroupInfo:
-    is_administrator: bool = False
-    organizations: models.QuerySet[Organization] = Organization.objects.none()
+    is_administrator: bool
+    organizations: models.QuerySet[Organization]
+    people_groups: models.QuerySet["PeopleGroup"]
 
 
 class KeycloakService:
@@ -366,27 +367,58 @@ class KeycloakService:
                 user_id=keycloak_account.keycloak_id, group_id=group["id"]
             )
 
+    @staticmethod
+    def parse_organization_group_path(
+        path: str,
+    ) -> tuple[str | None, str | None]:
+        """
+        Parse a keycloak group path under /organizations.
+
+        - /organizations/{org_code} -> (org_code, None)
+        - /organizations/{org_code}/{group_code} -> (org_code, group_code)
+        - anything else (including deeper paths) -> (None, None)
+        """
+        segments = path.strip("/").split("/") if path else []
+        if not segments or segments[0] != "organizations":
+            return None, None
+        if len(segments) == 2 and segments[1]:
+            return segments[1], None
+        if len(segments) == 3 and segments[1] and segments[2]:
+            return segments[1], segments[2]
+        return None, None
+
     @classmethod
     def sanitize_group_keycloak(
         cls, keycloak_account: KeycloakAccount
     ) -> KeycloakGroupInfo:
-        infos = KeycloakGroupInfo()
 
         organization_codes = []
+        people_groups_filter = models.Q(pk__in=[])
+        is_admin = False
         with suppress(KeycloakGetError):
             keycloak_groups = cls.get_user_groups(keycloak_account)
-
             for group in keycloak_groups:
-                if group.get("path", "").startswith("/organizations/"):
-                    organization_codes.append(group.get("name"))
-                elif group.get("path") == "/projects/administrators":
-                    infos.is_administrator = True
+                path = group.get("path", "")
+                if path == "/projects/administrators":
+                    is_admin = True
+                    continue
+                organization_code, people_group_code = (
+                    cls.parse_organization_group_path(path)
+                )
+                if organization_code and people_group_code:
+                    people_groups_filter |= models.Q(
+                        organization__code=organization_code,
+                        keycloak_code=people_group_code,
+                    )
+                elif organization_code:
+                    organization_codes.append(organization_code)
+        from apps.accounts.models import PeopleGroup
 
-            infos.organizations = Organization.objects.filter(
-                code__in=organization_codes
-            )
-
-        return infos
+        return KeycloakGroupInfo(
+            is_administrator=is_admin,
+            organizations=Organization.objects.filter(code__in=organization_codes),
+            people_groups=PeopleGroup.objects.filter(people_groups_filter),
+        )
 
     @classmethod
     def get_missing_organizations_projects(

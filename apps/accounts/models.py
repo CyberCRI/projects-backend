@@ -110,6 +110,10 @@ class PeopleGroup(
             The permission groups related to this group.
         publication_status: CharField
             The visibility setting of the group.
+        keycloak_code: SlugField
+            Optional. Synced with the keycloak group
+            /organizations/{organization_code}/{keycloak_code}.
+            Unique per organization when set.
     """
 
     auto_translated_fields: list[str] = [
@@ -170,6 +174,7 @@ class PeopleGroup(
         verbose_name=_("visibility"),
     )
     is_root = models.BooleanField(default=False)
+    keycloak_code = models.SlugField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     permissions_up_to_date = models.BooleanField(default=False)
@@ -184,7 +189,12 @@ class PeopleGroup(
                 name="unique_root_group_per_organization",
                 fields=["organization"],
                 condition=Q(is_root=True),
-            )
+            ),
+            UniqueConstraint(
+                name="unique_keycloak_code_per_organization",
+                fields=["organization", "keycloak_code"],
+                condition=~Q(keycloak_code=""),
+            ),
         ]
         permissions = (("add_to_project", "Can add the group to a project's team"),)
 
