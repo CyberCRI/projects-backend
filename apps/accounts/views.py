@@ -232,7 +232,7 @@ class UserViewSet(
         """
         instance: ProjectUser = super().get_object()
         if self.request.user.is_authenticated and instance.id == self.request.user.id:
-            instance.sync_groups_from_keycloak()
+            KeycloakService.sync_user_projects_groups(instance)
         return instance
 
     def get_serializer_class(self):

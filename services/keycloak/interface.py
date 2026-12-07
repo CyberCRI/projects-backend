@@ -3,11 +3,11 @@ from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from babel.dates import format_date, format_time
 from django.conf import settings
-from django.db import models
+from django.contrib.contenttypes.models import ContentType
+from django.db import models, transaction
 from django.http import Http404
 from keycloak import KeycloakAdmin
 from keycloak.exceptions import (
@@ -18,7 +18,8 @@ from keycloak.exceptions import (
     raise_error_from_response,
 )
 
-from apps.accounts.utils import get_superadmins_group
+from apps.accounts.models import PeopleGroup, ProjectUser
+from apps.accounts.utils import get_default_group, get_superadmins_group
 from apps.emailing.utils import render_message, send_email
 from apps.organizations.models import Organization
 
@@ -26,12 +27,9 @@ from .exceptions import (
     InvalidKeycloakEmailTypeError,
     KeycloakApiAuthenticationError,
     MissingRedirectUriError,
+    RemoteKeycloakAccountNotFound,
 )
 from .models import KeycloakAccount
-
-if TYPE_CHECKING:
-    from apps.accounts.models import PeopleGroup, ProjectUser
-
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +38,7 @@ logger = logging.getLogger(__name__)
 class KeycloakGroupInfo:
     is_administrator: bool
     organizations: models.QuerySet[Organization]
-    people_groups: models.QuerySet["PeopleGroup"]
+    people_groups: models.QuerySet[PeopleGroup]
 
 
 class KeycloakService:
@@ -102,7 +100,7 @@ class KeycloakService:
     @classmethod
     def create_user(
         cls,
-        user: "ProjectUser",
+        user: ProjectUser,
         password: str | None = None,
         email_verified: bool = False,
     ) -> KeycloakAccount:
@@ -425,27 +423,25 @@ class KeycloakService:
         )
 
     @classmethod
-    def get_people_group_path(cls, people_group: "PeopleGroup") -> str | None:
+    def get_people_group_path(cls, people_group: PeopleGroup) -> str | None:
         if not people_group.keycloak_code or not people_group.organization:
             return None
         organization_path = cls.get_organization_path(people_group.organization)
         return f"{organization_path}/{people_group.keycloak_code}"
 
     @classmethod
-    def get_people_group_group(cls, people_group: "PeopleGroup") -> dict | None:
+    def get_people_group_group(cls, people_group: PeopleGroup) -> dict | None:
         path = cls.get_people_group_path(people_group)
         return cls._get_group(path) if path else None
 
     @classmethod
-    def get_or_create_people_group_group(
-        cls, people_group: "PeopleGroup"
-    ) -> dict | None:
+    def get_or_create_people_group_group(cls, people_group: PeopleGroup) -> dict | None:
         path = cls.get_people_group_path(people_group)
         return cls._get_or_create_group(path) if path else None
 
     @classmethod
     def add_user_to_people_group_group(
-        cls, keycloak_account: KeycloakAccount, people_group: "PeopleGroup"
+        cls, keycloak_account: KeycloakAccount, people_group: PeopleGroup
     ) -> None:
         path = cls.get_people_group_path(people_group)
         if path:
@@ -453,7 +449,7 @@ class KeycloakService:
 
     @classmethod
     def add_users_to_people_group_group(
-        cls, keycloak_accounts: Iterable[KeycloakAccount], people_group: "PeopleGroup"
+        cls, keycloak_accounts: Iterable[KeycloakAccount], people_group: PeopleGroup
     ) -> None:
         path = cls.get_people_group_path(people_group)
         if path:
@@ -461,7 +457,7 @@ class KeycloakService:
 
     @classmethod
     def remove_user_from_people_group_group(
-        cls, keycloak_account: KeycloakAccount, people_group: "PeopleGroup"
+        cls, keycloak_account: KeycloakAccount, people_group: PeopleGroup
     ) -> None:
         path = cls.get_people_group_path(people_group)
         if path:
@@ -512,8 +508,6 @@ class KeycloakService:
                     )
                 elif organization_code:
                     organization_codes.append(organization_code)
-        from apps.accounts.models import PeopleGroup
-
         return KeycloakGroupInfo(
             is_administrator=is_admin,
             organizations=Organization.objects.filter(code__in=organization_codes),
@@ -533,6 +527,63 @@ class KeycloakService:
         ).distinct()
 
     @classmethod
+    def get_missing_people_groups_keycloak(
+        cls, keycloak_account: KeycloakAccount, keycloak_groups_infos: KeycloakGroupInfo
+    ) -> models.QuerySet[PeopleGroup]:
+        """
+        Get people groups set in keycloak but not in projects, for which the user
+        has a role in the people group's organization.
+        """
+        user = keycloak_account.user
+        return (
+            keycloak_groups_infos.people_groups.filter(
+                organization__groups__data__content_type=(
+                    ContentType.objects.get_for_model(Organization)
+                ),
+                organization__groups__users=user,
+            )
+            .exclude(
+                pk__in=PeopleGroup.objects.filter(
+                    groups__data__content_type=ContentType.objects.get_for_model(
+                        PeopleGroup
+                    ),
+                    groups__users=user,
+                )
+            )
+            .distinct()
+        )
+
+    @classmethod
+    @transaction.atomic
+    def import_user(cls, keycloak_id: str) -> ProjectUser:
+        """Create a user in Projects from its keycloak account."""
+        try:
+            keycloak_user = cls.get_user(keycloak_id)
+        except KeycloakGetError as err:
+            raise RemoteKeycloakAccountNotFound from err
+        user = ProjectUser.objects.create(
+            email=keycloak_user.get("username", ""),
+            given_name=keycloak_user.get("firstName", ""),
+            family_name=keycloak_user.get("lastName", ""),
+        )
+        keycloak_account = KeycloakAccount.objects.create(
+            keycloak_id=keycloak_id,
+            username=keycloak_user.get("username", ""),
+            email=keycloak_user.get("email", ""),
+            user=user,
+        )
+        cls.set_user_projects_groups(keycloak_account)
+        user.groups.add(get_default_group())
+        return user
+
+    @classmethod
+    def sync_user_projects_groups(cls, user: ProjectUser) -> ProjectUser:
+        """Add the organizations and people groups set in keycloak to the user."""
+        with suppress(KeycloakGetError):
+            return cls.set_user_projects_groups(user.keycloak_account).user
+        return user
+
+    @classmethod
     def set_user_projects_groups(
         cls, keycloak_account: KeycloakAccount
     ) -> KeycloakAccount:
@@ -548,6 +599,16 @@ class KeycloakService:
             keycloak_account, keycloak_groups_infos
         ):
             keycloak_account.user.groups.add(organization.get_users())
+
+        # Add missing people groups as member, only if the user has a role in
+        # their organization (organizations are added first, so it can also come
+        # from keycloak). Existing people group roles are kept.
+        for people_group in cls.get_missing_people_groups_keycloak(
+            keycloak_account, keycloak_groups_infos
+        ):
+            keycloak_account.user.groups.add(people_group.get_members())
+            people_group.set_role_groups_members()
+            people_group.save()  # Trigger reindexing
 
         return keycloak_account
 
