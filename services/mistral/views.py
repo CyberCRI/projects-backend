@@ -351,9 +351,17 @@ class RecommendationsViewSetV2(
         url_name="projects",
     )
     def projects(self, request, *args, **kwargs):
-        projects_qs = self.organization.modules_by_user(self.request.user).projects()
+        projects_qs = (
+            self.organization.modules_by_user(self.request.user)
+            .projects()
+            .filter(
+                score__activity__gte=0.37,
+            )
+        )
 
-        if self.request.user.is_researcher():
+        if self.request.user.is_anonymous:
+            projects_qs.order_by("-score__score")
+        elif self.request.user.is_researcher:
             projects_qs = self.request.user.researcher.similars(
                 threshold=self._threshold,
                 queryset=projects_qs,
@@ -380,7 +388,14 @@ class RecommendationsViewSetV2(
         url_name="users",
     )
     def users(self, request, *args, **kwargs):
-        if self.request.user.is_researcher():
+        users_qs = (
+            self.organization.modules_by_user(self.request.user)
+            .users()
+            .filter(score__activity__gte=0.1)
+        )
+        if self.request.user.is_anonymous:
+            users_qs = users_qs.order_by("-score__score")
+        elif self.request.user.is_researcher:
             # find user similars by researcher similars
             users_qs = ProjectUser.objects.filter(
                 researcher__pk__in=self.request.user.researcher.similars(
@@ -393,7 +408,7 @@ class RecommendationsViewSetV2(
         else:
             users_qs = self.request.user.similars(
                 threshold=self._threshold,
-                queryset=self.organization.modules_by_user(self.request.user).users(),
+                queryset=users_qs,
             )
 
         query_serializers = UserViewSet.query_serializers
@@ -412,7 +427,9 @@ class RecommendationsViewSetV2(
     def groups(self, request, *args, **kwargs):
         groups_qs = self.organization.modules_by_user(self.request.user).groups()
 
-        if self.request.user.is_researcher():
+        if self.request.user.is_anonymous:
+            groups_qs = groups_qs.none()
+        elif self.request.user.is_researcher:
             groups_qs = self.request.user.researcher.similars(
                 threshold=self._threshold,
                 queryset=groups_qs,

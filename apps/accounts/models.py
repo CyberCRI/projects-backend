@@ -806,6 +806,7 @@ class ProjectUser(
         score.set_score()
         return score
 
+    @property
     def is_researcher(self) -> bool:
         return hasattr(self, "researcher")
 
@@ -1072,6 +1073,7 @@ class AnonymousUser:
             user__privacy_settings__skills=PrivacySettings.PrivacyChoices.PUBLIC
         )
 
+    @property
     def is_researcher(self):
         return False
 
