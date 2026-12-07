@@ -297,6 +297,7 @@ class PeopleGroup(
 class ProjectUser(
     HasRelatedModules,
     HasAutoTranslatedFields,
+    HasEmbedding,
     HasMultipleIDs,
     HasOwner,
     OrganizationRelated,
@@ -819,6 +820,9 @@ class ProjectUser(
         score.set_score()
         return score
 
+    def is_researcher(self) -> bool:
+        return hasattr(self, "researcher")
+
 
 class UserScore(models.Model):
     user = models.OneToOneField(
@@ -890,6 +894,29 @@ class PrivacySettings(models.Model, HasOwner):
     )
     email = models.CharField(**PRIVACY_CHARFIELD, default=PrivacyChoices.ORGANIZATION)
     socials = models.CharField(**PRIVACY_CHARFIELD, default=PrivacyChoices.ORGANIZATION)
+
+    def is_owned_by(self, user: "ProjectUser") -> bool:
+        """Whether the given user is the owner of the object."""
+        return self.user == user
+
+    def get_owner(self):
+        """Get the owner of the object."""
+        return self.user
+
+
+class UserSettings(models.Model, HasOwner):
+    user = models.OneToOneField(
+        ProjectUser, on_delete=models.CASCADE, related_name="settings"
+    )
+
+    events = models.BooleanField(default=True)
+    news = models.BooleanField(default=True)
+    announcements = models.BooleanField(default=True)
+    publications = models.BooleanField(default=True)
+    profiles = models.BooleanField(default=True)
+    projects = models.BooleanField(default=True)
+    groups = models.BooleanField(default=True)
+    fundings = models.BooleanField(default=True)
 
     def is_owned_by(self, user: "ProjectUser") -> bool:
         """Whether the given user is the owner of the object."""
@@ -1058,6 +1085,9 @@ class AnonymousUser:
         return Skill.objects.filter(
             user__privacy_settings__skills=PrivacySettings.PrivacyChoices.PUBLIC
         )
+
+    def is_researcher(self):
+        return False
 
 
 class InvitationUser(AnonymousUser):

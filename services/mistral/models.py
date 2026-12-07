@@ -110,7 +110,7 @@ class Embedding(models.Model):
         # don't use `queryset or ...`: it would evaluate (load) the whole queryset
         if queryset is None:
             queryset = cls.item.field.related_model.objects.all()
-        if not queryset.model == cls.item.field.related_model:
+        if queryset.model is not cls.item.field.related_model:
             raise VectorSearchWrongQuerysetError
         related_name = cls.item.field.related_query_name()
 

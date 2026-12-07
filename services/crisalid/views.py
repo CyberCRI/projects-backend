@@ -956,7 +956,7 @@ class StructureViewSet(NestedOrganizationViewMixins, viewsets.ReadOnlyModelViewS
         )(**kwargs)
 
         if query_filter:
-            filterset = TeachingFilter(
+            filterset = query_filter(
                 data=self.request.query_params,
                 queryset=qs,
                 request=self.request,
