@@ -468,7 +468,6 @@ class UserViewSet(
             keycloak_account = KeycloakService.create_user(
                 instance, self.request.data.get("password")
             )
-            KeycloakService.set_user_keycloak_groups(keycloak_account)
         update_new_user_pending_access_requests.delay(
             instance.id, redirect_organization_code
         )

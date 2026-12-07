@@ -494,16 +494,6 @@ class ProjectUser(
             return keycloak_account.user
         return self
 
-    def add_to_keycloak_group(self, organization: Organization):
-        return KeycloakService.add_user_to_organization_group(
-            self.keycloak_account, organization
-        )
-
-    def remove_from_keycloak_group(self, organization: Organization):
-        return KeycloakService.remove_user_from_organization_group(
-            self.keycloak_account, organization
-        )
-
     def is_owned_by(self, user: "ProjectUser") -> bool:
         """Whether the given user is the owner of the object."""
         return self == user

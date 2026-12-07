@@ -1216,61 +1216,6 @@ class MiscUserTestCase(JwtAPITestCase):
         self.assertIn(user_2, organization_1.users.all())
         self.assertIn(user_2, organization_2.admins.all())
 
-    def test_keycloak_sync_add_to_organization(self):
-        self.client.force_authenticate(self.superadmin)
-        organization = OrganizationFactory()
-        organization_group = KeycloakService.create_organization_group(organization)
-        user = SeedUserFactory()
-        keycloak_groups = KeycloakService.get_user_groups(user.keycloak_account)
-        self.assertNotIn(organization_group, [group["id"] for group in keycloak_groups])
-        payload = {"roles_to_add": [organization.get_users().name]}
-        response = self.client.patch(
-            reverse("ProjectUser-detail", args=(user.id,)), data=payload
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        keycloak_groups = KeycloakService.get_user_groups(user.keycloak_account)
-        self.assertIn(organization_group, [group["id"] for group in keycloak_groups])
-
-    def test_keycloak_sync_remove_from_organization(self):
-        self.client.force_authenticate(self.superadmin)
-        organization = OrganizationFactory()
-        organization_group = KeycloakService.create_organization_group(organization)
-        user = SeedUserFactory(groups=[organization.get_users()])
-        KeycloakService.add_user_to_organization_group(
-            user.keycloak_account, organization
-        )
-        keycloak_groups = KeycloakService.get_user_groups(user.keycloak_account)
-        self.assertIn(organization_group, [group["id"] for group in keycloak_groups])
-        payload = {"roles_to_remove": [organization.get_users().name]}
-        response = self.client.patch(
-            reverse("ProjectUser-detail", args=(user.id,)), data=payload
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        keycloak_groups = KeycloakService.get_user_groups(user.keycloak_account)
-        self.assertNotIn(organization_group, [group["id"] for group in keycloak_groups])
-
-    def test_keycloak_sync_stay_in_organization(self):
-        self.client.force_authenticate(self.superadmin)
-        organization = OrganizationFactory()
-        organization_group = KeycloakService.create_organization_group(organization)
-        user = SeedUserFactory(
-            groups=[organization.get_users(), organization.get_admins()]
-        )
-        KeycloakService.add_user_to_organization_group(
-            user.keycloak_account, organization
-        )
-        keycloak_groups = KeycloakService.get_user_groups(user.keycloak_account)
-        self.assertIn(organization_group, [group["id"] for group in keycloak_groups])
-        payload = {
-            "roles_to_remove": [organization.get_users().name],
-        }
-        response = self.client.patch(
-            reverse("ProjectUser-detail", args=(user.id,)), data=payload
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        keycloak_groups = KeycloakService.get_user_groups(user.keycloak_account)
-        self.assertIn(organization_group, [group["id"] for group in keycloak_groups])
-
 
 class UserGroupsTestCase(JwtAPITestCase):
     @classmethod

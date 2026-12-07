@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
@@ -313,8 +314,6 @@ class KeycloakService:
     def get_user_groups(cls, keycloak_account: KeycloakAccount) -> list[dict[str, str]]:
         return cls.service().get_user_groups(keycloak_account.keycloak_id)
 
-    # Generic keycloak group helpers, based on group paths
-
     @classmethod
     def _get_group(cls, path: str) -> dict | None:
         try:
@@ -342,6 +341,30 @@ class KeycloakService:
             skip_exists=True,
         )
         return service.get_group_by_path(path)
+
+    @classmethod
+    def _add_users_to_group(
+        cls, keycloak_accounts: Iterable[KeycloakAccount], path: str
+    ) -> None:
+        """
+        Add several users to a group. The current members are listed once so only
+        missing users are added: use it for bulk operations.
+        """
+        group = cls._get_or_create_group(path)
+        service = cls.service()
+        member_ids = {
+            member["id"]
+            for member in service.get_group_members(
+                group["id"], {"briefRepresentation": True}
+            )
+        }
+        for keycloak_account in keycloak_accounts:
+            if str(keycloak_account.keycloak_id) in member_ids:
+                continue
+            with suppress(KeycloakPutError):
+                service.group_user_add(
+                    user_id=keycloak_account.keycloak_id, group_id=group["id"]
+                )
 
     @classmethod
     def _add_user_to_group(cls, keycloak_account: KeycloakAccount, path: str) -> None:
@@ -386,6 +409,14 @@ class KeycloakService:
         )
 
     @classmethod
+    def add_users_to_organization_group(
+        cls, keycloak_accounts: Iterable[KeycloakAccount], organization: Organization
+    ) -> None:
+        cls._add_users_to_group(
+            keycloak_accounts, cls.get_organization_path(organization)
+        )
+
+    @classmethod
     def remove_user_from_organization_group(
         cls, keycloak_account: KeycloakAccount, organization: Organization
     ) -> None:
@@ -419,6 +450,14 @@ class KeycloakService:
         path = cls.get_people_group_path(people_group)
         if path:
             cls._add_user_to_group(keycloak_account, path)
+
+    @classmethod
+    def add_users_to_people_group_group(
+        cls, keycloak_accounts: Iterable[KeycloakAccount], people_group: "PeopleGroup"
+    ) -> None:
+        path = cls.get_people_group_path(people_group)
+        if path:
+            cls._add_users_to_group(keycloak_accounts, path)
 
     @classmethod
     def remove_user_from_people_group_group(
@@ -482,19 +521,6 @@ class KeycloakService:
         )
 
     @classmethod
-    def get_missing_organizations_projects(
-        cls, keycloak_account: KeycloakAccount, keycloak_groups_infos: KeycloakGroupInfo
-    ) -> models.QuerySet[Organization]:
-        """get organizations set in projects but not in keycloak"""
-        return (
-            Organization.objects.filter(
-                groups__users__keycloak_account=keycloak_account
-            )
-            .exclude(pk__in=keycloak_groups_infos.organizations)
-            .distinct()
-        )
-
-    @classmethod
     def get_missing_organizations_keycloak(
         cls, keycloak_account: KeycloakAccount, keycloak_groups_infos: KeycloakGroupInfo
     ) -> models.QuerySet[Organization]:
@@ -517,40 +543,11 @@ class KeycloakService:
         if keycloak_groups_infos.is_administrator:
             keycloak_account.user.groups.add(get_superadmins_group())
 
-        # Remove extra groups
-        # At the moment we don't perform destructive actions using this system
-        # keycloak_account.user.groups.remove(*organization.groups.all())  # noqa: ERA001
-        # for organization in cls.get_missing_organizations_projects(
-        #     keycloak_account, keycloak_groups_infos
-        # ):
-        #     pass
-
         # Add missing groups
         for organization in cls.get_missing_organizations_keycloak(
             keycloak_account, keycloak_groups_infos
         ):
             keycloak_account.user.groups.add(organization.get_users())
-
-        return keycloak_account
-
-    @classmethod
-    def set_user_keycloak_groups(
-        cls, keycloak_account: KeycloakAccount
-    ) -> KeycloakAccount:
-
-        keycloak_groups_infos = cls.sanitize_group_keycloak(keycloak_account)
-
-        # Add missing groups
-        for organization in cls.get_missing_organizations_projects(
-            keycloak_account, keycloak_groups_infos
-        ):
-            cls.add_user_to_organization_group(keycloak_account, organization)
-
-        # Remove extra groups
-        for organization in cls.get_missing_organizations_keycloak(
-            keycloak_account, keycloak_groups_infos
-        ):
-            cls.remove_user_from_organization_group(keycloak_account, organization)
 
         return keycloak_account
 
