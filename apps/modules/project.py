@@ -31,6 +31,7 @@ from apps.projects.models import (
 @register_module(Project)
 class ProjectModules(AbstractModules):
     instance: Project
+    module_key_name = "modules_projects"
 
     @organization_related
     def members(self) -> QuerySet[ProjectUser]:

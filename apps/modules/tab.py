@@ -9,6 +9,7 @@ from apps.projects.models import Project, ProjectTab
 @register_module(ProjectTab)
 class TabModules(AbstractModules):
     instance: ProjectTab
+    module_key_name = "modules_project_tabs"
 
     def items(self) -> QuerySet[Any]:
         if self.instance.type in ProjectTab.PROJECT_TYPE_BRIDGE:

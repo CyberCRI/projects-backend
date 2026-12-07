@@ -12,6 +12,7 @@ from services.crisalid.models import Document, DocumentTypeCentralized
 @register_module(PeopleGroup)
 class PeopleGroupModules(AbstractModules):
     instance: PeopleGroup
+    module_key_name = "modules_groups"
 
     @organization_related
     def members(self) -> QuerySet[ProjectUser]:

@@ -290,8 +290,8 @@ class UserViewSet(
                 required=False,
                 type=str,
             ),
-            UserModules.ApiParameter(),
-            ResearcherModules.ApiParameter(),
+            *UserModules.ApiParameter(),
+            *ResearcherModules.ApiParameter(),
         ]
     )
     def list(self, request, *args, **kwargs):
@@ -305,8 +305,8 @@ class UserViewSet(
                 required=False,
                 type=str,
             ),
-            UserModules.ApiParameter(),
-            ResearcherModules.ApiParameter(),
+            *UserModules.ApiParameter(),
+            *ResearcherModules.ApiParameter(),
         ]
     )
     def retrieve(self, request, *args, **kwargs):
@@ -884,7 +884,7 @@ class PeopleGroupViewSet(
                 type=int,
                 default=None,
             ),
-            PeopleGroupModules.ApiParameter(),
+            *PeopleGroupModules.ApiParameter(),
         ],
         responses=PeopleGroupHierarchySerializer,
     )

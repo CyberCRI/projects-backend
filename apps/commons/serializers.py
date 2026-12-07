@@ -1,7 +1,7 @@
 import logging
 from collections.abc import Collection
 from functools import cache
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from django.contrib.auth.models import Group
 from django.db.models import Model, Q
@@ -306,3 +306,11 @@ class PrivacySerializer:
             case PrivacySettings.PrivacyChoices.HIDE:
                 return not is_org_admin
         return True
+
+
+class ExludeSerializerField:
+    def __init__(self, *args, excludes_fields: Iterable[str] | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        for field in excludes_fields or []:
+            self.fields.pop(field, None)

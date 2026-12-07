@@ -18,6 +18,7 @@ from services.crisalid.models.structure import Structure
 class OrganizationModules(AbstractModules):
     instance: Organization
     organization = None
+    module_key_name = "modules_organizations"
 
     def categories(self) -> BaseManager[ProjectCategory]:
         return self.instance.project_categories.all()

@@ -21,6 +21,7 @@ from apps.skills.models import Mentoring, Skill
 @register_module(ProjectUser)
 class UserModules(AbstractModules):
     instance: ProjectUser
+    module_key_name = "modules_users"
 
     def skills(self) -> BaseManager[Skill]:
         return self.instance.skills.filter(pk__in=self.user.get_skills_queryset())

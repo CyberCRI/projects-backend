@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import PeopleGroup, ProjectUser
 from apps.commons.fields import PrivacySettingProtectedMethodField
-from apps.commons.serializers import PrivacySerializer
+from apps.commons.serializers import ExludeSerializerField, PrivacySerializer
 from apps.files.serializers import ImageSerializer
 from apps.modules.serializers import ModulesSerializers
 from apps.skills.models import Tag
@@ -64,7 +64,10 @@ class ResearcherDomainsSerializer(serializers.ModelSerializer):
 
 @auto_translated
 class ResearcherSerializer(
-    ModulesSerializers, PrivacySerializer, serializers.ModelSerializer
+    ExludeSerializerField,
+    ModulesSerializers,
+    PrivacySerializer,
+    serializers.ModelSerializer,
 ):
     user = ProjectUserMinimalSerializer()
     # TODO(remi): change privacy field for identifiers (not based in socials)

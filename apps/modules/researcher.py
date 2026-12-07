@@ -25,6 +25,7 @@ from services.crisalid.models.teaching import Teaching
 @register_module(Researcher)
 class ResearcherModules(AbstractModules):
     instance: Researcher
+    module_key_name = "modules_researchers"
 
     @ignore_method
     def identifiers(self):

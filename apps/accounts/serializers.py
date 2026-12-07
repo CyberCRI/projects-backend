@@ -161,7 +161,7 @@ class UserSerializer(
     )
 
     researcher = ResearcherSerializerLight(
-        read_only=True, required=False, allow_null=True
+        read_only=True, required=False, allow_null=True, excludes_fields=["user"]
     )
 
     # Write only profile picture fields
@@ -479,7 +479,7 @@ class UserLightSerializer(UserSerializer):
 class UserLighterSerializer(UserLightSerializer):
     role = serializers.CharField(required=False, read_only=True)
     researcher = ResearcherSerializerSuperLight(
-        read_only=True, required=False, allow_null=True
+        read_only=True, required=False, allow_null=True, excludes_fields=["user"]
     )
 
     class Meta(UserLightSerializer.Meta):
