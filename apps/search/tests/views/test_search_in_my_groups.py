@@ -75,9 +75,7 @@ class SearchInMyGroupsTestCase(JwtAPITestCase, SearchTestCaseMixin):
         # projects: my group in the team, featured by my group, other group's
         items["team_project"].get_member_groups().people_groups.add(my_group)
         my_group.featured_projects.add(items["featured_project"])
-        items["other_group_project"].get_member_groups().people_groups.add(
-            other_group
-        )
+        items["other_group_project"].get_member_groups().people_groups.add(other_group)
 
         cls.so = {}
         for key, item in items.items():

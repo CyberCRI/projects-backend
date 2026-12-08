@@ -151,9 +151,7 @@ def apply_search_sort(
     if key not in SEARCH_SORTS:
         raise ValidationError({SORT_BY_PARAM: [f"Invalid value '{sort_by}'."]})
     value = F("sort_value")
-    order = (
-        value.desc(nulls_last=True) if descending else value.asc(nulls_last=True)
-    )
+    order = value.desc(nulls_last=True) if descending else value.asc(nulls_last=True)
     return queryset.annotate(sort_value=SEARCH_SORTS[key]()).order_by(
         order, *tiebreakers, "id"
     )
