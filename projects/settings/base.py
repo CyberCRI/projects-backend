@@ -163,6 +163,7 @@ INSTALLED_APPS = [
     "services.translator",
     "services.wikipedia",
     "services.crisalid",
+    "services.moodle",
     # deploys should be the last one
     "apps.deploys",
 ]
