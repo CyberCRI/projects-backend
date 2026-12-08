@@ -64,31 +64,56 @@ class MoodleServiceTestCase(TestCase):
             self.service.get_site_info()
         self.assertEqual(context.exception.error_code, "invalidtoken")
 
-    def test_get_or_create_user_id_existing_moodle_user(self, mocked_post):
-        user = UserFactory(email="John.Doe@Example.com")
-        mocked_post.return_value = moodle_response([{"id": 12}])
-        self.assertEqual(self.service.get_or_create_user_id(user), 12)
-        data = mocked_post.call_args.kwargs["data"]
-        self.assertEqual(data["wsfunction"], "core_user_get_users_by_field")
-        self.assertEqual(data["values[0]"], "john.doe@example.com")
+    def test_get_or_create_user_ids(self, mocked_post):
+        existing = UserFactory(email="John.Doe@Example.com")
+        new = UserFactory(email="Jane.Doe@Example.com", given_name="", family_name="")
+        mocked_post.side_effect = [
+            moodle_response([{"id": 12, "username": "john.doe@example.com"}]),
+            moodle_response([{"id": 13, "username": "jane.doe@example.com"}]),
+        ]
+        self.assertEqual(
+            sorted(self.service.get_or_create_user_ids([existing, new])), [12, 13]
+        )
+        self.assertEqual(mocked_post.call_count, 2)
+        lookup = mocked_post.call_args_list[0].kwargs["data"]
+        self.assertEqual(lookup["wsfunction"], "core_user_get_users_by_field")
+        self.assertEqual(lookup["field"], "username")
+        self.assertEqual(lookup["values[0]"], "john.doe@example.com")
+        self.assertEqual(lookup["values[1]"], "jane.doe@example.com")
+        # Only the missing user is created
+        create = mocked_post.call_args_list[1].kwargs["data"]
+        self.assertEqual(create["wsfunction"], "core_user_create_users")
+        self.assertEqual(create["users[0][username]"], "jane.doe@example.com")
+        self.assertEqual(create["users[0][auth]"], "oauth2")
+        self.assertEqual(create["users[0][email]"], "Jane.Doe@Example.com")
+        self.assertTrue(create["users[0][firstname]"])
+        self.assertTrue(create["users[0][lastname]"])
+        self.assertNotIn("users[0][password]", create)
+        self.assertNotIn("users[0][createpassword]", create)
+        self.assertNotIn("users[1][username]", create)
+
+    def test_get_or_create_user_ids_all_existing(self, mocked_post):
+        user = UserFactory(email="john.doe@example.com")
+        mocked_post.return_value = moodle_response(
+            [{"id": 12, "username": "john.doe@example.com"}]
+        )
+        self.assertEqual(self.service.get_or_create_user_ids([user]), [12])
         mocked_post.assert_called_once()
 
-    def test_get_or_create_user_id_new_moodle_user(self, mocked_post):
-        user = UserFactory(email="John.Doe@Example.com", given_name="", family_name="")
-        mocked_post.side_effect = [
-            moodle_response([]),
-            moodle_response([{"id": 13, "username": "john.doe@example.com"}]),
-        ]
-        self.assertEqual(self.service.get_or_create_user_id(user), 13)
-        data = mocked_post.call_args.kwargs["data"]
-        self.assertEqual(data["wsfunction"], "core_user_create_users")
-        self.assertEqual(data["users[0][username]"], "john.doe@example.com")
-        self.assertEqual(data["users[0][auth]"], "oauth2")
-        self.assertEqual(data["users[0][email]"], "John.Doe@Example.com")
-        self.assertTrue(data["users[0][firstname]"])
-        self.assertTrue(data["users[0][lastname]"])
-        self.assertTrue(data["users[0][password]"])
-        self.assertNotIn("users[0][createpassword]", data)
+    def test_get_or_create_user_ids_batches(self, mocked_post):
+        def lookup(url, data, timeout):
+            # All users exist in Moodle
+            usernames = [v for k, v in data.items() if k.startswith("values[")]
+            return moodle_response(
+                [{"id": i, "username": u} for i, u in enumerate(usernames)]
+            )
+
+        mocked_post.side_effect = lookup
+        users = UserFactory.create_batch(3)
+        with patch.object(MoodleService, "USERS_BATCH_SIZE", 2):
+            self.assertEqual(len(self.service.get_or_create_user_ids(users)), 3)
+        # One lookup per batch
+        self.assertEqual(mocked_post.call_count, 2)
 
     def test_add_cohort_members(self, mocked_post):
         mocked_post.return_value = moodle_response({"warnings": []})

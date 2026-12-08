@@ -1,4 +1,3 @@
-import secrets
 from collections.abc import Iterable
 from typing import Any
 
@@ -47,6 +46,8 @@ class MoodleService:
         - enrol_manual_enrol_users
     """
 
+    USERS_BATCH_SIZE = 100
+
     def __init__(self, integration: MoodleIntegration):
         self.integration = integration
 
@@ -78,43 +79,54 @@ class MoodleService:
         Projects. Moodle usernames must be lowercase."""
         return user.email.lower()
 
-    def get_user_id(self, user: ProjectUser) -> int | None:
+    def get_user_ids(self, usernames: list[str]) -> dict[str, int]:
+        """Moodle ids of the existing users, by username."""
         users = self.call(
-            "core_user_get_users_by_field",
-            field="username",
-            values=[self.get_username(user)],
+            "core_user_get_users_by_field", field="username", values=usernames
         )
-        return users[0]["id"] if users else None
+        return {user["username"]: user["id"] for user in users}
 
-    def create_user(self, user: ProjectUser) -> int:
+    def create_users(self, users: list[ProjectUser]) -> dict[str, int]:
         """
-        Create the Moodle account of a user, with the integration's auth method so
-        it is linked to the user when they log into Moodle.
+        Create the Moodle accounts of users, with the integration's auth method so
+        they are linked to the users when they log into Moodle. Return the Moodle
+        ids by username.
 
-        Moodle requires a password: a random one is set and never used, users log
-        in with the auth method (local passwords are not allowed for oauth2).
-        `createpassword` is not used because Moodle would email the user.
+        No password is set: Moodle only requires one for internal auth methods
+        (e.g. manual), not for external ones like oauth2. Users log in with the
+        auth method only.
         """
-        username = self.get_username(user)
-        users = self.call(
+        created = self.call(
             "core_user_create_users",
             users=[
                 {
-                    "username": username,
+                    "username": self.get_username(user),
                     "auth": self.integration.auth_method,
-                    "password": f"{secrets.token_urlsafe(32)}Aa1!",
-                    "firstname": user.given_name or username,
+                    "firstname": user.given_name or self.get_username(user),
                     "lastname": user.family_name or "-",
                     "email": user.email,
                 }
+                for user in users
             ],
         )
-        return users[0]["id"]
+        return {user["username"]: user["id"] for user in created}
 
-    def get_or_create_user_id(self, user: ProjectUser) -> int:
-        """Moodle id of a user. The Moodle account is created if it does not
-        exist."""
-        return self.get_user_id(user) or self.create_user(user)
+    def get_or_create_user_ids(self, users: Iterable[ProjectUser]) -> list[int]:
+        """
+        Moodle ids of users. Missing Moodle accounts are created. Users are looked
+        up and created by batches: one call each per batch.
+        """
+        users = list(users)
+        moodle_ids = []
+        for i in range(0, len(users), self.USERS_BATCH_SIZE):
+            batch = users[i : i + self.USERS_BATCH_SIZE]
+            existing = self.get_user_ids([self.get_username(user) for user in batch])
+            missing = [
+                user for user in batch if self.get_username(user) not in existing
+            ]
+            created = self.create_users(missing) if missing else {}
+            moodle_ids += [*existing.values(), *created.values()]
+        return moodle_ids
 
     def get_cohorts(self, cohort_ids: Iterable[int]) -> list[dict]:
         return self.call("core_cohort_get_cohorts", cohortids=list(cohort_ids))
