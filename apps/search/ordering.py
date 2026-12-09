@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 
 from django.db.models import (
     Case,
@@ -14,9 +14,10 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.expressions import Combinable, OrderBy
+from django.db.models.expressions import Combinable
 from django.db.models.functions import Coalesce, Concat, Lower
 from rest_framework.exceptions import ValidationError
+from rest_framework.filters import OrderingFilter
 
 from apps.feedbacks.models import Follow
 from services.mixpanel.models import MixpanelEvent
@@ -117,41 +118,60 @@ SORT_BY_CHOICES: tuple[str, ...] = (
 )
 
 
-def get_sort_by(request) -> str:
-    """Return the validated `sort_by` query parameter (default: relevance)."""
-    sort_by = request.query_params.get(SORT_BY_PARAM) or RELEVANCE
-    if sort_by not in SORT_BY_CHOICES:
-        raise ValidationError(
-            {
-                SORT_BY_PARAM: [
-                    f"Invalid value '{sort_by}', allowed values are: "
-                    f"{', '.join(SORT_BY_CHOICES)}."
-                ]
-            }
-        )
-    return sort_by
-
-
-def apply_search_sort(
-    queryset: QuerySet[SearchObject],
-    sort_by: str,
-    tiebreakers: Iterable[str | OrderBy] = (),
-) -> QuerySet[SearchObject]:
+class SearchOrderingFilter(OrderingFilter):
     """
-    Order the SearchObject queryset by one of `SEARCH_SORTS`.
+    Order SearchObject querysets by one of `SEARCH_SORTS` (`sort_by` parameter).
 
     A leading `-` means descending order. Objects without a value for the
-    criterion (e.g. users when sorting by views) are always placed last,
-    then ties are broken with `tiebreakers`.
+    criterion (e.g. users when sorting by views) are always placed last, then
+    ties are broken by relevance when the queryset is annotated with it (search),
+    else by the most recently updated objects. `relevance` (default) leaves the
+    queryset untouched. Unlike `OrderingFilter`, an invalid value is rejected.
     """
-    if sort_by == RELEVANCE:
-        return queryset
-    descending = sort_by.startswith("-")
-    key = sort_by.lstrip("-")
-    if key not in SEARCH_SORTS:
-        raise ValidationError({SORT_BY_PARAM: [f"Invalid value '{sort_by}'."]})
-    value = F("sort_value")
-    order = value.desc(nulls_last=True) if descending else value.asc(nulls_last=True)
-    return queryset.annotate(sort_value=SEARCH_SORTS[key]()).order_by(
-        order, *tiebreakers, "id"
+
+    ordering_param = SORT_BY_PARAM
+    ordering_description = (
+        "Sort the results. A leading '-' means descending order. Results without "
+        "a value for the criterion (e.g. users and groups for 'views') are placed "
+        "last. Overrides `ordering`."
     )
+
+    def get_ordering(self, request, queryset, view) -> str | None:
+        """Return the validated criterion, None for relevance (default)."""
+        sort_by = request.query_params.get(self.ordering_param) or RELEVANCE
+        if sort_by not in SORT_BY_CHOICES:
+            raise ValidationError(
+                {
+                    self.ordering_param: [
+                        f"Invalid value '{sort_by}', allowed values are: "
+                        f"{', '.join(SORT_BY_CHOICES)}."
+                    ]
+                }
+            )
+        return None if sort_by == RELEVANCE else sort_by
+
+    def filter_queryset(
+        self, request, queryset: QuerySet[SearchObject], view
+    ) -> QuerySet[SearchObject]:
+        sort_by = self.get_ordering(request, queryset, view)
+        if sort_by is None:
+            return queryset
+        value = F("sort_value")
+        if sort_by.startswith("-"):
+            order = value.desc(nulls_last=True)
+        else:
+            order = value.asc(nulls_last=True)
+        if "relevance" in queryset.query.annotations:
+            tiebreaker = F("relevance").asc()
+        else:
+            tiebreaker = F("last_update").desc(nulls_last=True)
+        return queryset.annotate(
+            sort_value=SEARCH_SORTS[sort_by.lstrip("-")]()
+        ).order_by(order, tiebreaker, "id")
+
+    def get_schema_operation_parameters(self, view):
+        parameters = super().get_schema_operation_parameters(view)
+        parameters[0]["schema"]["enum"] = [
+            choice for choice in SORT_BY_CHOICES if choice != RELEVANCE
+        ]
+        return parameters

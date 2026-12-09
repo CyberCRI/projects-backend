@@ -12,13 +12,7 @@ from apps.commons.views import ListViewSet, NestedOrganizationViewMixins
 from .filters import SearchObjectFilter
 from .interface import OpenSearchService
 from .models import SearchObject
-from .ordering import (
-    RELEVANCE,
-    SORT_BY_CHOICES,
-    SORT_BY_PARAM,
-    apply_search_sort,
-    get_sort_by,
-)
+from .ordering import SORT_BY_CHOICES, SORT_BY_PARAM, SearchOrderingFilter
 from .pagination import SearchPagination
 from .serializers import SearchObjectSerializer
 
@@ -50,7 +44,8 @@ SEARCH_FIELDS = [
 class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
     filterset_class = SearchObjectFilter
     serializer_class = SearchObjectSerializer
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    # `SearchOrderingFilter` (`sort_by`) is last so that it overrides `ordering`
+    filter_backends = [DjangoFilterBackend, OrderingFilter, SearchOrderingFilter]
     ordering_fields = ("type", "last_update")
 
     def get_queryset(self, order: bool = True) -> QuerySet[SearchObject]:
@@ -79,36 +74,6 @@ class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
         if order:
             return queryset.order_by(F("last_update").desc(nulls_last=True))
         return queryset
-
-    def filter_queryset(self, queryset: QuerySet[SearchObject]) -> QuerySet:
-        queryset = super().filter_queryset(queryset)
-        # `sort_by` on the plain list (no search text): takes precedence over
-        # `ordering`, ties are broken by the most recently updated objects.
-        if self.action == "list" and SORT_BY_PARAM in self.request.query_params:
-            queryset = apply_search_sort(
-                queryset,
-                get_sort_by(self.request),
-                tiebreakers=[F("last_update").desc(nulls_last=True)],
-            )
-        return queryset
-
-    @extend_schema(
-        parameters=[
-            OpenApiParameter(
-                name=SORT_BY_PARAM,
-                description=(
-                    "Sort the results. A leading '-' means descending order. "
-                    "Results without a value for the criterion (e.g. users and "
-                    "groups for 'views') are placed last. Overrides `ordering`."
-                ),
-                required=False,
-                type=str,
-                enum=[choice for choice in SORT_BY_CHOICES if choice != RELEVANCE],
-            ),
-        ],
-    )
-    def list(self, request, *args, **kwargs):
-        return super().list(request, *args, **kwargs)
 
     def _opensearch(self, query: str, limit: int, offset: int, search_object_ids):
         indices = [
@@ -184,15 +149,16 @@ class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
     )
     @action(detail=False, methods=["GET"], url_path="(?P<search>.+)")
     def search(self, request, *args, **kwargs):
-        sort_by = get_sort_by(request)
+        # validated before querying opensearch, None for relevance
+        sort_by = SearchOrderingFilter().get_ordering(request, None, self)
         queryset = self.filter_queryset(self.get_queryset())
 
-        # generate ids for opensearch
-        search_objects_ids = list(queryset.values_list("id", flat=True))
+        # generate ids for opensearch (unordered: the sorting is done afterwards)
+        search_objects_ids = list(queryset.order_by().values_list("id", flat=True))
         query = self.kwargs.get("search", "")
 
-        if sort_by != RELEVANCE:
-            return self._sorted_search(query, sort_by, search_objects_ids)
+        if sort_by is not None:
+            return self._sorted_search(query, search_objects_ids)
 
         # parsed and bounded (`max_limit`) like the paginated responses
         pagination = PageInfoLimitOffsetPagination()
@@ -220,7 +186,7 @@ class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)
 
-    def _sorted_search(self, query: str, sort_by: str, search_objects_ids: "list[int]"):
+    def _sorted_search(self, query: str, search_objects_ids: "list[int]"):
         """
         Search sorted by another criterion than relevance.
 
@@ -250,19 +216,12 @@ class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
                 "people_group__structure",
             )
             .prefetch_related("people_group__organization", "project__categories")
-        )
-        if hit_ids:
-            queryset = apply_search_sort(
-                queryset.annotate(
-                    relevance=ArrayPosition(
-                        hit_ids, F("id"), base_field=BigIntegerField()
-                    )
-                ),
-                sort_by,
-                tiebreakers=["relevance"],
+            # used by `SearchOrderingFilter` to break ties
+            .annotate(
+                relevance=ArrayPosition(hit_ids, F("id"), base_field=BigIntegerField())
             )
-        else:
-            queryset = queryset.none()
+        )
+        queryset = SearchOrderingFilter().filter_queryset(self.request, queryset, self)
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)
