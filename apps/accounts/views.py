@@ -132,7 +132,14 @@ class UserViewSet(
     lookup_value_regex = (
         "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-zA-Z0-9_-]{1,}"
     )
-    search_fields = ["given_name", "family_name", "email", "job"]
+    search_fields = [
+        "given_name",
+        "family_name",
+        "email",
+        "job",
+        "description",
+        "short_description",
+    ]
     parser_classes = (JSONParser, UserMultipartParser)
     filter_backends = (
         UnaccentSearchFilter,
@@ -598,7 +605,7 @@ class PeopleGroupViewSet(
     serializer_class = PeopleGroupSerializer
     filterset_class = PeopleGroupFilter
     lookup_field = "id"
-    search_fields = ["name"]
+    search_fields = ["name", "description", "short_description"]
     filter_backends = (
         UnaccentSearchFilter,
         DjangoFilterBackend,

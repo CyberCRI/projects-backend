@@ -18,6 +18,8 @@ from rest_framework.filters import OrderingFilter
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
+from apps.accounts.views import UserViewSet
+from apps.commons.filters import UnaccentSearchFilter
 from apps.commons.views import (
     NestedOrganizationViewMixins,
     NestedPeopleGroupViewMixins,
@@ -132,6 +134,12 @@ class AbstractDocumentViewSet(QuerySerializersMixin, viewsets.ReadOnlyModelViewS
 
     serializer_class = DocumentSerializer
     query_serializers = {"light": DocumentLightSerializer}
+
+    filter_backends = [UnaccentSearchFilter, DjangoFilterBackend, OrderingFilter]
+    search_fields = [
+        "title",
+        "description",
+    ]
 
     def filter_roles(self, queryset, roles_enabled=True):
         # filter only by roles (author, co-authors ...ect)
@@ -506,8 +514,14 @@ class ConferenceViewSet(AbstractResearcherDocumentViewSet):
 )
 class ResearcherViewSet(NestedOrganizationViewMixins, viewsets.ReadOnlyModelViewSet):
     serializer_class = ResearcherSerializer
-    filter_backends = (DjangoFilterBackend,)
+    filter_backends = (UnaccentSearchFilter, DjangoFilterBackend, OrderingFilter)
     filterset_fields = ("user_id", "id")
+    search_fields = (
+        "bio",
+        "short_bio",
+        # add related_name user_prefix
+        *[f"user__{field}" for field in UserViewSet.search_fields],
+    )
 
     def get_queryset(self):
         return self.request.user.get_user_related_queryset(

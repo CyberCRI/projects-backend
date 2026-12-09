@@ -1,3 +1,5 @@
+from typing import Iterable
+
 from django.conf import settings
 from django.db.models import Model, QuerySet
 from django.db.models.manager import BaseManager
@@ -16,6 +18,7 @@ from apps.accounts.models import ProjectUser
 from apps.accounts.serializers import PeopleGroupLightSerializer, UserLightSerializer
 from apps.accounts.views import PeopleGroupViewSet, UserViewSet
 from apps.commons.cache import redis_cache_viewset_method
+from apps.commons.filters import UnaccentSearchFilter
 from apps.commons.permissions import ReadOnly
 from apps.commons.views import (
     MultipleIDViewsetMixin,
@@ -315,7 +318,8 @@ class RecommendationsViewSetV2(
         self,
         queryset: BaseManager[Model],
         serializer_class: type[ModelSerializer],
-        /,
+        *,
+        search_fields: Iterable[str] | None = None,
         query_filter: type[FilterSet] | None = None,
         # type from type[QuerySerializersMixin.query_serializers]
         query_serializers: dict[str, type[serializers.Serializer]] = None,
@@ -330,6 +334,12 @@ class RecommendationsViewSetV2(
             if not filterset.is_valid():
                 return Response(filterset.errors, status=400)
             queryset = filterset.qs
+
+        if search_fields:
+            self.search_fields = search_fields
+            queryset = UnaccentSearchFilter().filter_queryset(
+                self.request, queryset, self
+            )
 
         queryset = OrderingFilter().filter_queryset(self.request, queryset, self)
 
@@ -375,10 +385,12 @@ class RecommendationsViewSetV2(
             )
 
         query_serializers = ProjectViewSet.query_serializers
+        search_fields = ProjectViewSet.search_fields
         return self._recommendations(
             projects_qs,
             ProjectLightSerializer,
-            ProjectFilter,
+            query_filter=ProjectFilter,
+            search_fields=search_fields,
             query_serializers=query_serializers,
         )
 
@@ -393,6 +405,7 @@ class RecommendationsViewSetV2(
             .users()
             .filter(score__activity__gte=0.1)
         )
+
         if self.request.user.is_anonymous:
             users_qs = users_qs.order_by("-score__score")
         elif self.request.user.is_researcher:
@@ -411,11 +424,13 @@ class RecommendationsViewSetV2(
                 queryset=users_qs,
             )
 
+        search_fields = UserViewSet.search_fields
         query_serializers = UserViewSet.query_serializers
         return self._recommendations(
             users_qs,
             UserLightSerializer,
-            UserFilter,
+            query_filter=UserFilter,
+            search_fields=search_fields,
             query_serializers=query_serializers,
         )
 
@@ -443,10 +458,12 @@ class RecommendationsViewSetV2(
             )
 
         query_serializers = PeopleGroupViewSet.query_serializers
+        search_fields = PeopleGroupViewSet.search_fields
         return self._recommendations(
             groups_qs,
             PeopleGroupLightSerializer,
-            PeopleGroupFilter,
+            query_filter=PeopleGroupFilter,
+            search_fields=search_fields,
             query_serializers=query_serializers,
         )
 
@@ -462,6 +479,7 @@ class RecommendationsViewSetV2(
         The `pool` parameter specifies the number of results among which to choose the final results.
         """
         query_serializers = AbstractDocumentViewSet.query_serializers
+        search_fields = AbstractDocumentViewSet.search_fields
 
         return self._recommendations(
             Document.objects.filter(
@@ -471,6 +489,7 @@ class RecommendationsViewSetV2(
                 document_type__in=DocumentTypeCentralized.publications,
             ),
             DocumentSerializer,
-            DocumentFilter,
+            query_filter=DocumentFilter,
+            search_fields=search_fields,
             query_serializers=query_serializers,
         )

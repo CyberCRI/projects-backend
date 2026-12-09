@@ -23,6 +23,7 @@ from apps.accounts.models import ProjectUser
 from apps.accounts.permissions import HasBasePermission
 from apps.analytics.models import Stat
 from apps.commons.cache import cache, clear_cache_with_key, redis_cache_view
+from apps.commons.filters import UnaccentSearchFilter
 from apps.commons.models import GroupData
 from apps.commons.permissions import HasApiKey, IsOwner, ReadOnly
 from apps.commons.utils import map_action_to_permission
@@ -95,7 +96,7 @@ class ProjectViewSet(
     """Main endpoints for projects."""
 
     serializer_class = ProjectSerializer
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filter_backends = [UnaccentSearchFilter, DjangoFilterBackend, OrderingFilter]
     filterset_class = ProjectFilter
     ordering_fields = ["created_at", "updated_at"]
     lookup_field = "id"
@@ -105,6 +106,14 @@ class ProjectViewSet(
         "light": ProjectLightSerializer,
         "superlight": ProjectSuperLightSerializer,
     }
+    search_fields = (
+        "title",
+        "description",
+        "purpose",
+        "additional_tabs__title",
+        "additional_tabs__items__content",
+        "additional_tabs__items__title",
+    )
 
     def get_permissions(self):
         codename = map_action_to_permission(self.action, "project")
