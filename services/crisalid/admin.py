@@ -27,6 +27,7 @@ from services.crisalid.models.structure import StructureDomain
 from services.crisalid.models.teaching import Teaching
 from services.crisalid.tasks import (
     load_apollo_data,
+    populate_apollo_data,
     update_researcher_bio_ia,
     vectorize_documents,
     vectorize_researchers,
@@ -616,11 +617,12 @@ class CrisalidApolloImporterForm(forms.Form):
 
 
 class CrisalidApolloImporter(ExtraAdminMixins, TemplateView):
-    template_name = "importer.html"
+    template_name = "crisalid_form.html"
 
     def get_context_data(self, **kw):
         ctx = super().get_context_data(**kw)
         ctx["form"] = CrisalidApolloImporterForm()
+        ctx["title"] = "Crisalid Apollo Importer"
         return ctx
 
     def post(self, request, **kw):
@@ -642,9 +644,81 @@ class CrisalidApolloImporter(ExtraAdminMixins, TemplateView):
         return render(request, self.template_name, context)
 
 
+class CrisalidPopulateApolloForm(forms.Form):
+    """choices are from django command 'populate_crisalid.py'"""
+
+    config = forms.ModelChoiceField(
+        queryset=CrisalidConfig.objects.all(), required=True
+    )
+    command = forms.ChoiceField(
+        required=True,
+        choices=[
+            ("organization", "organization"),
+            ("journal", "journal"),
+            ("structure", "structure"),
+            ("document", "document"),
+            ("researcher", "researcher"),
+            ("all", "all"),
+        ],
+        initial="all",
+    )
+
+    delete = forms.BooleanField(initial=False, required=False)
+    offset = forms.IntegerField(initial=0, min_value=0, required=False)
+    limit = forms.IntegerField(initial=100, min_value=0, required=False)
+    max = forms.IntegerField(initial=None, min_value=0, required=False)
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        # remove max if is None (command are defined "math.inf")
+        if cleaned_data.get("max") is None:
+            cleaned_data.pop("max", None)
+
+        return cleaned_data
+
+
+class CrisalidPopulateImporter(ExtraAdminMixins, TemplateView):
+    template_name = "crisalid_form.html"
+
+    def get_context_data(self, **kw):
+        ctx = super().get_context_data(**kw)
+        ctx["form"] = CrisalidPopulateApolloForm()
+        ctx["title"] = "Crisalid Apollo Populate"
+        return ctx
+
+    def post(self, request, **kw):
+        """check form and run celery task to run apollo fetch data"""
+        context = self.get_context_data()
+
+        form = CrisalidPopulateApolloForm(request.POST)
+        context["form"] = form
+
+        if not form.is_valid():
+            messages.add_message(request, messages.ERROR, "Error in forms")
+            return render(request, self.template_name, context)
+
+        organization_code = form.cleaned_data.pop("config").organization.code
+        command = form.cleaned_data.pop("command")
+
+        populate_apollo_data.apply_async(
+            args=(organization_code, command), kwargs=(form.cleaned_data)
+        )
+
+        messages.add_message(request, messages.SUCCESS, "taks are sended")
+        return render(request, self.template_name, context)
+
+
 admin.site.register_extras(
     "Crisalid",
     "Apollo importer",
     CrisalidApolloImporter,
+    permissions={"superuser": True},
+)
+
+admin.site.register_extras(
+    "Crisalid",
+    "Apollo populate",
+    CrisalidPopulateImporter,
     permissions={"superuser": True},
 )
