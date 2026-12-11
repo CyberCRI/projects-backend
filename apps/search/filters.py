@@ -507,10 +507,10 @@ class SearchObjectFilter(filters.FilterSet):
     def _parse_near(value: str) -> tuple[float, float]:
         try:
             lat, lng = (float(part) for part in value.split(","))
-        except ValueError:
+        except ValueError as err:
             raise ValidationError(
                 {"near": "Expected '<latitude>,<longitude>', e.g. '48.8566,2.3522'."}
-            )
+            ) from err
         if not -90 <= lat <= 90 or not -180 <= lng <= 180:
             raise ValidationError(
                 {"near": "Latitude must be in [-90, 90], longitude in [-180, 180]."}
