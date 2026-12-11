@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('accounts', '0008_peoplegroup_keycloak_code'),
+        ('accounts', '0009_peoplegroup_keycloak_code'),
         ('organizations', '0008_remove_organization_name_ca_and_more'),
     ]
 

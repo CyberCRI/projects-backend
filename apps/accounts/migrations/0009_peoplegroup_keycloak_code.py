@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("accounts", "0007_remove_peoplegroup_name_ca_and_more"),
+        ("accounts", "0008_alter_peoplegroup_options"),
         ("auth", "0012_alter_user_first_name_max_length"),
         ("files", "0005_alter_image_options_peoplegroupimage"),
         ("organizations", "0008_remove_organization_name_ca_and_more"),
