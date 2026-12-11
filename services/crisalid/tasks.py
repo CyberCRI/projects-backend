@@ -2,6 +2,7 @@ import datetime
 import logging
 
 from django.conf import settings
+from django.core import management
 from django.db import transaction
 
 from apps.organizations.models import Organization
@@ -248,6 +249,17 @@ def load_apollo_data(crisalid_config_id: int, content: dict):
     for key, populate in populates:
         if key in content:
             populate.multiple(content[key])
+
+
+@app.task(name="populate apollo data")
+def populate_apollo_data(organization_code: str, command: str, **kw):
+    logger.info(
+        "populate apollo data for organization %s, command %s",
+        organization_code,
+        command,
+    )
+
+    management.call_command("populate_crisalid", command, **kw)
 
 
 @app.task(name="Update Researcher Bio generate by Ia")
