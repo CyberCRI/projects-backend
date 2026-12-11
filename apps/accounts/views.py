@@ -232,7 +232,7 @@ class UserViewSet(
         """
         instance: ProjectUser = super().get_object()
         if self.request.user.is_authenticated and instance.id == self.request.user.id:
-            instance.sync_groups_from_keycloak()
+            KeycloakService.sync_user_projects_groups(instance)
         return instance
 
     def get_serializer_class(self):
@@ -468,7 +468,6 @@ class UserViewSet(
             keycloak_account = KeycloakService.create_user(
                 instance, self.request.data.get("password")
             )
-            KeycloakService.set_user_keycloak_groups(keycloak_account)
         update_new_user_pending_access_requests.delay(
             instance.id, redirect_organization_code
         )
