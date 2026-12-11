@@ -12,15 +12,16 @@ from django.db.models import (
 )
 from django_filters import rest_framework as filters
 from opensearchpy.helpers.response import Response
+from rest_framework.exceptions import ValidationError
 from rest_framework.filters import SearchFilter
 
-from apps.accounts.models import PeopleGroup
+from apps.accounts.models import PeopleGroup, PeopleGroupLocation
 from apps.commons.filters import MultiValueCharFilter, UserMultipleIDFilter
 from apps.commons.models import GroupData
 from apps.commons.pagination import PageInfoLimitOffsetPagination
-from apps.commons.utils import ArrayPosition
+from apps.commons.utils import ArrayPosition, haversine_distance
 from apps.organizations.utils import get_below_hierarchy_codes
-from apps.projects.models import Project
+from apps.projects.models import Location, Project
 
 from .interface import OpenSearchService
 from .models import SearchObject
@@ -188,6 +189,12 @@ class SearchObjectFilter(filters.FilterSet):
     last_update_before = filters.DateFilter(
         field_name="last_update", lookup_expr="date__lte"
     )
+
+    # Geo filter: `near=<lat>,<lng>` and `radius=<km>` (read by filter_near)
+    near = filters.CharFilter(method="filter_near")
+    radius = filters.NumberFilter(method="filter_radius")
+
+    DEFAULT_RADIUS_KM = 10.0
 
     def filter_organizations(self, queryset, name, value):
         return queryset.filter(
@@ -496,6 +503,48 @@ class SearchObjectFilter(filters.FilterSet):
     def filter_created_before(self, queryset, name, value):
         return self._filter_created(queryset, "date__lte", value)
 
+    @staticmethod
+    def _parse_near(value: str) -> tuple[float, float]:
+        try:
+            lat, lng = (float(part) for part in value.split(","))
+        except ValueError:
+            raise ValidationError(
+                {"near": "Expected '<latitude>,<longitude>', e.g. '48.8566,2.3522'."}
+            )
+        if not -90 <= lat <= 90 or not -180 <= lng <= 180:
+            raise ValidationError(
+                {"near": "Latitude must be in [-90, 90], longitude in [-180, 180]."}
+            )
+        return lat, lng
+
+    def filter_radius(self, queryset, name, value):
+        # only used by filter_near
+        return queryset
+
+    def filter_near(self, queryset, name, value):
+        """
+        Keep projects and groups with at least one location within `radius` km
+        of the `near` point. Users have no geocoded location: unaffected.
+        """
+        lat, lng = self._parse_near(value)
+        radius = self.form.cleaned_data.get("radius")
+        radius = self.DEFAULT_RADIUS_KM if radius is None else float(radius)
+        if radius <= 0:
+            raise ValidationError({"radius": "Must be greater than 0."})
+
+        def within_radius(model, related_field: str):
+            return (
+                model.objects.annotate(distance=haversine_distance(lat, lng))
+                .filter(distance__lte=radius)
+                .values(related_field)
+            )
+
+        return queryset.filter(
+            Q(project__in=within_radius(Location, "project_id"))
+            | Q(people_group__in=within_radius(PeopleGroupLocation, "people_group_id"))
+            | Q(type=SearchObject.SearchObjectType.USER)
+        )
+
     class Meta:
         model = SearchObject
         fields = [
@@ -526,4 +575,6 @@ class SearchObjectFilter(filters.FilterSet):
             "created_before",
             "last_update_after",
             "last_update_before",
+            "near",
+            "radius",
         ]
