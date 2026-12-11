@@ -179,6 +179,16 @@ class SearchObjectFilter(filters.FilterSet):
 
     in_my_groups = filters.BooleanFilter(method="filter_in_my_groups")
 
+    # Date filters (inclusive, by day: YYYY-MM-DD)
+    created_after = filters.DateFilter(method="filter_created_after")
+    created_before = filters.DateFilter(method="filter_created_before")
+    last_update_after = filters.DateFilter(
+        field_name="last_update", lookup_expr="date__gte"
+    )
+    last_update_before = filters.DateFilter(
+        field_name="last_update", lookup_expr="date__lte"
+    )
+
     def filter_organizations(self, queryset, name, value):
         return queryset.filter(
             Q(project__organizations__code__in=get_below_hierarchy_codes(value))
@@ -473,6 +483,19 @@ class SearchObjectFilter(filters.FilterSet):
             )
         ).distinct()
 
+    def _filter_created(self, queryset, lookup, value):
+        return queryset.filter(
+            Q(**{f"project__created_at__{lookup}": value})
+            | Q(**{f"people_group__created_at__{lookup}": value})
+            | Q(**{f"user__created_at__{lookup}": value})
+        )
+
+    def filter_created_after(self, queryset, name, value):
+        return self._filter_created(queryset, "date__gte", value)
+
+    def filter_created_before(self, queryset, name, value):
+        return self._filter_created(queryset, "date__lte", value)
+
     class Meta:
         model = SearchObject
         fields = [
@@ -499,4 +522,8 @@ class SearchObjectFilter(filters.FilterSet):
             "exclude_users_in_group",
             "managed_groups",
             "in_my_groups",
+            "created_after",
+            "created_before",
+            "last_update_after",
+            "last_update_before",
         ]
