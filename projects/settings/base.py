@@ -663,6 +663,11 @@ OPENSEARCH_DSL_SIGNAL_PROCESSOR = os.getenv(
     "django_opensearch_dsl.signals.CelerySignalProcessor",
 )
 OPENSEARCH_INDEX_PREFIX = os.getenv("OPENSEARCH_INDEX_PREFIX", "proj-local")
+# Number of matches (by relevance) sorted in the database when a search is
+# sorted by another criterion than relevance (must be <= `index.max_result_window`)
+OPENSEARCH_SORTED_SEARCH_MAX_RESULTS = int(
+    os.getenv("OPENSEARCH_SORTED_SEARCH_MAX_RESULTS", 1000)
+)
 
 
 #####################

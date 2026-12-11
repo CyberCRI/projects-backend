@@ -16,6 +16,7 @@ from rest_framework.filters import SearchFilter
 
 from apps.accounts.models import PeopleGroup
 from apps.commons.filters import MultiValueCharFilter, UserMultipleIDFilter
+from apps.commons.models import GroupData
 from apps.commons.pagination import PageInfoLimitOffsetPagination
 from apps.commons.utils import ArrayPosition
 from apps.organizations.utils import get_below_hierarchy_codes
@@ -143,6 +144,7 @@ class SearchObjectFilter(filters.FilterSet):
     needs_mentor_on = MultiValueCharFilter(method="filter_needs_mentor_on")
     # Project filters
     languages = MultiValueCharFilter(method="filter_languages")
+    life_status = MultiValueCharFilter(method="filter_life_status")
     categories = MultiValueCharFilter(method="filter_categories")
     members = UserMultipleIDFilter(method="filter_members")
     tags = MultiValueCharFilter(method="filter_tags")
@@ -175,6 +177,8 @@ class SearchObjectFilter(filters.FilterSet):
 
     managed_groups = filters.BooleanFilter(method="filter_managed_groups")
 
+    in_my_groups = filters.BooleanFilter(method="filter_in_my_groups")
+
     def filter_organizations(self, queryset, name, value):
         return queryset.filter(
             Q(project__organizations__code__in=get_below_hierarchy_codes(value))
@@ -199,12 +203,21 @@ class SearchObjectFilter(filters.FilterSet):
         ).distinct()
 
     def filter_languages(self, queryset, name, value):
+        # projects: content language, users: interface language
+        unaffected_types = [SearchObject.SearchObjectType.PEOPLE_GROUP]
+        return queryset.filter(
+            Q(project__language__in=value)
+            | Q(user__language__in=value)
+            | Q(type__in=unaffected_types)
+        ).distinct()
+
+    def filter_life_status(self, queryset, name, value):
         unaffected_types = [
             SearchObject.SearchObjectType.USER,
             SearchObject.SearchObjectType.PEOPLE_GROUP,
         ]
         return queryset.filter(
-            Q(project__language__in=value) | Q(type__in=unaffected_types)
+            Q(project__life_status__in=value) | Q(type__in=unaffected_types)
         ).distinct()
 
     def filter_categories(self, queryset, name, value):
@@ -421,12 +434,52 @@ class SearchObjectFilter(filters.FilterSet):
             Q(people_group__in=groups) | Q(type__in=unaffected_types)
         ).distinct()
 
+    def filter_in_my_groups(self, queryset, name, value):
+        """
+        Keep the groups the user is a member of, their other members and their
+        projects (team or featured). Ignored for anonymous users.
+        """
+        user = getattr(self.request, "user", None)
+        if not value or not user or user.is_anonymous:
+            return queryset
+        my_groups = PeopleGroup.objects.filter(
+            groups__users=user, is_root=False
+        ).distinct()
+        member_roles = (
+            GroupData.Role.LEADERS,
+            GroupData.Role.MANAGERS,
+            GroupData.Role.MEMBERS,
+        )
+        return queryset.filter(
+            Q(
+                type=SearchObject.SearchObjectType.PEOPLE_GROUP,
+                people_group__in=my_groups,
+            )
+            | Q(
+                type=SearchObject.SearchObjectType.PROJECT,
+                project__groups__people_groups__in=my_groups,
+            )
+            | Q(
+                type=SearchObject.SearchObjectType.PROJECT,
+                project__people_groups__in=my_groups,
+            )
+            | (
+                Q(
+                    type=SearchObject.SearchObjectType.USER,
+                    user__groups__people_groups__in=my_groups,
+                    user__groups__data__role__in=member_roles,
+                )
+                & ~Q(user=user)
+            )
+        ).distinct()
+
     class Meta:
         model = SearchObject
         fields = [
             "types",
             "organizations",
             "languages",
+            "life_status",
             "categories",
             "members",
             "sdgs",
@@ -445,4 +498,5 @@ class SearchObjectFilter(filters.FilterSet):
             "exclude_groups_in_group",
             "exclude_users_in_group",
             "managed_groups",
+            "in_my_groups",
         ]
