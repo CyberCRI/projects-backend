@@ -1,6 +1,8 @@
 from typing import TypedDict
 
+from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import Exists, OuterRef
 from keycloak.exceptions import KeycloakError
 
 from apps.accounts.models import PeopleGroup, ProjectUser
@@ -21,31 +23,6 @@ class KeycloakGroupCandidates(TypedDict, total=False):
 
     organizations: list[int]
     people_groups: list[int]
-
-
-def should_be_in_keycloak_organization(
-    user: ProjectUser, organization: Organization
-) -> bool:
-    """A user is synced in an organization keycloak group if they have any role in
-    the organization."""
-    return user.groups.filter(
-        data__content_type=ContentType.objects.get_for_model(Organization),
-        organizations=organization,
-    ).exists()
-
-
-def should_be_in_keycloak_people_group(
-    user: ProjectUser, people_group: PeopleGroup
-) -> bool:
-    """
-    A user is synced in a people group keycloak group if they have any role in
-    the people group. Organization roles are not checked here: keycloak holds
-    the information, and applications pulling it check the organization.
-    """
-    return user.groups.filter(
-        data__content_type=ContentType.objects.get_for_model(PeopleGroup),
-        people_groups=people_group,
-    ).exists()
 
 
 @app.task(
@@ -89,8 +66,19 @@ def _sync_user_keycloak_groups(
 
     added_ids = set(added.get("organizations", []))
     removed_ids = set(removed.get("organizations", []))
-    for organization in Organization.objects.filter(id__in=added_ids | removed_ids):
-        if should_be_in_keycloak_organization(user, organization):
+    organizations = Organization.objects.filter(
+        id__in=added_ids | removed_ids
+    ).annotate(
+        should_be_in_keycloak=Exists(
+            Group.objects.filter(
+                data__content_type=ContentType.objects.get_for_model(Organization),
+                organizations=OuterRef("pk"),
+                users=user,
+            )
+        )
+    )
+    for organization in organizations:
+        if organization.should_be_in_keycloak:
             if organization.id in added_ids:
                 KeycloakService.add_user_to_organization_group(
                     keycloak_account, organization
@@ -102,11 +90,21 @@ def _sync_user_keycloak_groups(
 
     added_ids = set(added.get("people_groups", []))
     removed_ids = set(removed.get("people_groups", []))
-    people_groups = PeopleGroup.objects.filter(
-        id__in=added_ids | removed_ids
-    ).select_related("organization")
+    people_groups = (
+        PeopleGroup.objects.filter(id__in=added_ids | removed_ids)
+        .select_related("organization")
+        .annotate(
+            should_be_in_keycloak=Exists(
+                Group.objects.filter(
+                    data__content_type=ContentType.objects.get_for_model(PeopleGroup),
+                    people_groups=OuterRef("pk"),
+                    users=user,
+                )
+            )
+        )
+    )
     for people_group in people_groups:
-        if should_be_in_keycloak_people_group(user, people_group):
+        if people_group.should_be_in_keycloak:
             if people_group.id in added_ids:
                 KeycloakService.add_user_to_people_group_group(
                     keycloak_account, people_group

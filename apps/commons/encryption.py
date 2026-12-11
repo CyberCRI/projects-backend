@@ -100,6 +100,8 @@ def _get_keyring(keys: tuple[str, ...]) -> Keyring:
             raise ImproperlyConfigured(
                 f"FIELD_ENCRYPTION_KEYS keys must be {KEY_SIZE} bytes long."
             )
+        # AES-256-GCM: AESGCM picks the AES variant from the key length (checked
+        # above), so every cipher used by encrypt and decrypt is AES-256
         ciphers[get_key_id(key)] = AESGCM(key)
     return Keyring(primary_key_id=next(iter(ciphers)), ciphers=ciphers)
 

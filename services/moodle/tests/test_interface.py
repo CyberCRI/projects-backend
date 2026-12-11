@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 from django.test import TestCase
 
 from apps.accounts.factories import UserFactory
+from services.moodle.enums import MoodleRole
 from services.moodle.exceptions import MoodleAPIError
 from services.moodle.factories import MoodleIntegrationFactory
 from services.moodle.interface import MoodleService, flatten_params
@@ -128,15 +129,15 @@ class MoodleServiceTestCase(TestCase):
 
     def test_enrol_users(self, mocked_post):
         mocked_post.return_value = moodle_response(None)
-        self.service.enrol_users(5, [7, 8], role_id=5)
+        self.service.enrol_users(5, [7, 8], role_id=MoodleRole.STUDENT)
         data = mocked_post.call_args.kwargs["data"]
         self.assertEqual(data["wsfunction"], "enrol_manual_enrol_users")
         for i, user_id in enumerate([7, 8]):
-            self.assertEqual(data[f"enrolments[{i}][roleid]"], 5)
+            self.assertEqual(data[f"enrolments[{i}][roleid]"], MoodleRole.STUDENT)
             self.assertEqual(data[f"enrolments[{i}][userid]"], user_id)
             self.assertEqual(data[f"enrolments[{i}][courseid]"], 5)
 
     def test_no_call_without_users(self, mocked_post):
         self.service.add_cohort_members(3, [])
-        self.service.enrol_users(5, [], role_id=5)
+        self.service.enrol_users(5, [], role_id=MoodleRole.STUDENT)
         mocked_post.assert_not_called()

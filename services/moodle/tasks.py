@@ -42,8 +42,6 @@ def _sync_user_moodle_people_groups(user_id: int, people_group_ids: list[int]):
             groups__users=user,
         ).values_list("id", flat=True)
     )
-    if not people_group_ids:
-        return
     integrations = MoodleIntegration.objects.filter(
         Q(cohorts__people_groups__in=people_group_ids)
         | Q(courses__people_groups__in=people_group_ids),

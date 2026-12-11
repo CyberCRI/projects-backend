@@ -1,9 +1,12 @@
 from django.db import models
 
 from apps.commons.encryption import EncryptedTextField
+from apps.commons.mixins import TimestampedModelMixin
+
+from .enums import MoodleRole
 
 
-class MoodleIntegration(models.Model):
+class MoodleIntegration(TimestampedModelMixin):
     """
     A Moodle instance, reached through its web services REST API.
 
@@ -33,11 +36,14 @@ class MoodleIntegration(models.Model):
         "organizations.Organization", related_name="moodle_integrations", blank=True
     )
     enabled = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:
         return self.name
+
+    def __repr__(self) -> str:
+        return (
+            f"<MoodleIntegration pk={self.pk} {self.name!r} base_url={self.base_url!r}>"
+        )
 
 
 class MoodleCohort(models.Model):
@@ -60,7 +66,7 @@ class MoodleCohort(models.Model):
         MoodleIntegration, on_delete=models.CASCADE, related_name="cohorts"
     )
     moodle_id = models.PositiveIntegerField()
-    name = models.CharField(max_length=255, blank=True)
+    name = models.CharField(max_length=255, blank=True, null=True)
     people_groups = models.ManyToManyField(
         "accounts.PeopleGroup", related_name="moodle_cohorts", blank=True
     )
@@ -76,6 +82,9 @@ class MoodleCohort(models.Model):
     def __str__(self) -> str:
         return f"{self.integration} - {self.name or self.moodle_id}"
 
+    def __repr__(self) -> str:
+        return f"<MoodleCohort pk={self.pk} {self.name!r}>"
+
 
 class MoodleCourse(models.Model):
     """
@@ -90,7 +99,8 @@ class MoodleCourse(models.Model):
         name: CharField
             Display name of the course.
         role_id: PositiveIntegerField
-            Moodle role given when enrolling users (5 is student by default).
+            Moodle role given when enrolling users (student by default). Not
+            restricted to MoodleRole: a Moodle site can have custom roles.
         people_groups: ManyToManyField
             People groups whose members are enrolled in the course.
     """
@@ -99,8 +109,8 @@ class MoodleCourse(models.Model):
         MoodleIntegration, on_delete=models.CASCADE, related_name="courses"
     )
     moodle_id = models.PositiveIntegerField()
-    name = models.CharField(max_length=255, blank=True)
-    role_id = models.PositiveIntegerField(default=5)
+    name = models.CharField(max_length=255, blank=True, null=True)
+    role_id = models.PositiveIntegerField(default=MoodleRole.STUDENT)
     people_groups = models.ManyToManyField(
         "accounts.PeopleGroup", related_name="moodle_courses", blank=True
     )
@@ -115,3 +125,6 @@ class MoodleCourse(models.Model):
 
     def __str__(self) -> str:
         return f"{self.integration} - {self.name or self.moodle_id}"
+
+    def __repr__(self) -> str:
+        return f"<MoodleCourse pk={self.pk} {self.name!r}>"

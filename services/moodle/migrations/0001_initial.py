@@ -34,7 +34,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('moodle_id', models.PositiveIntegerField()),
-                ('name', models.CharField(blank=True, max_length=255)),
+                ('name', models.CharField(blank=True, max_length=255, null=True)),
                 ('role_id', models.PositiveIntegerField(default=5)),
                 ('people_groups', models.ManyToManyField(blank=True, related_name='moodle_courses', to='accounts.peoplegroup')),
                 ('integration', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='courses', to='moodle.moodleintegration')),
@@ -48,7 +48,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('moodle_id', models.PositiveIntegerField()),
-                ('name', models.CharField(blank=True, max_length=255)),
+                ('name', models.CharField(blank=True, max_length=255, null=True)),
                 ('people_groups', models.ManyToManyField(blank=True, related_name='moodle_cohorts', to='accounts.peoplegroup')),
                 ('integration', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='cohorts', to='moodle.moodleintegration')),
             ],

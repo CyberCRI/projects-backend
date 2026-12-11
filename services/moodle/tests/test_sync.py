@@ -6,6 +6,7 @@ from django.core.management import call_command
 from apps.accounts.factories import PeopleGroupFactory, UserFactory
 from apps.commons.test import JwtAPITestCase
 from apps.projects.factories import ProjectFactory
+from services.moodle.enums import MoodleRole
 from services.moodle.factories import (
     MoodleCohortFactory,
     MoodleCourseFactory,
@@ -118,7 +119,9 @@ class MoodleSyncTasksTestCase(JwtAPITestCase):
         cls.integration = MoodleIntegrationFactory()
         cls.people_group = PeopleGroupFactory()
         cls.cohort = MoodleCohortFactory(integration=cls.integration)
-        cls.course = MoodleCourseFactory(integration=cls.integration, role_id=3)
+        cls.course = MoodleCourseFactory(
+            integration=cls.integration, role_id=MoodleRole.EDITING_TEACHER
+        )
         cls.cohort.people_groups.add(cls.people_group)
         cls.course.people_groups.add(cls.people_group)
 
@@ -127,7 +130,9 @@ class MoodleSyncTasksTestCase(JwtAPITestCase):
         _sync_user_moodle_people_groups(user.id, [self.people_group.id])
         mocked_users.assert_called_once_with([user])
         mocked_cohort.assert_called_once_with(self.cohort.moodle_id, [100 + user.id])
-        mocked_enrol.assert_called_once_with(self.course.moodle_id, [100 + user.id], 3)
+        mocked_enrol.assert_called_once_with(
+            self.course.moodle_id, [100 + user.id], MoodleRole.EDITING_TEACHER
+        )
 
     def test_sync_user_once_per_integration(
         self, mocked_users, mocked_cohort, mocked_enrol
@@ -196,7 +201,7 @@ class MoodleSyncTasksTestCase(JwtAPITestCase):
         member = UserFactory(groups=[self.people_group.get_members()])
         _sync_moodle_course_members(self.course.id, [self.people_group.id])
         mocked_enrol.assert_called_once_with(
-            self.course.moodle_id, [100 + member.id], 3
+            self.course.moodle_id, [100 + member.id], MoodleRole.EDITING_TEACHER
         )
 
     def test_sync_members_no_call_without_members(
@@ -213,5 +218,5 @@ class MoodleSyncTasksTestCase(JwtAPITestCase):
         call_command("sync_moodle", stdout=StringIO())
         mocked_cohort.assert_called_once_with(self.cohort.moodle_id, [100 + member.id])
         mocked_enrol.assert_called_once_with(
-            self.course.moodle_id, [100 + member.id], 3
+            self.course.moodle_id, [100 + member.id], MoodleRole.EDITING_TEACHER
         )
