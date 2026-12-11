@@ -116,12 +116,14 @@ class Embedding(models.Model):
 
         qs = (
             queryset.filter(**{f"{related_name}__is_visible": True})
-            .annotate(cosine=CosineDistance(f"{related_name}__embedding", embedding))
-            .order_by("cosine")
+            .annotate(
+                similarity=CosineDistance(f"{related_name}__embedding", embedding)
+            )
+            .order_by("similarity")
         )
 
         if thresold is not None:
-            return qs.filter(cosine__lte=thresold)
+            return qs.filter(similarity__lte=thresold)
         return qs
 
 

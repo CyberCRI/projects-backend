@@ -24,6 +24,7 @@ from services.crisalid.models.award import AwardContributor
 from services.crisalid.models.funding import Funding
 from services.crisalid.models.structure import StructureDomain
 from services.crisalid.models.teaching import Teaching, TeachingDomain
+from services.mistral.serializers import SimilaritySerializers
 from services.translator.serializers import auto_translated
 
 
@@ -131,7 +132,9 @@ class DocumentDomainsSerializer(serializers.ModelSerializer):
 
 
 @auto_translated
-class DocumentSerializer(ModulesSerializers, serializers.ModelSerializer):
+class DocumentSerializer(
+    ModulesSerializers, SimilaritySerializers, serializers.ModelSerializer
+):
     contributors = ResearcherSerializerSuperLight(many=True)
     identifiers = IdentifierSerializer(many=True)
 
@@ -142,7 +145,13 @@ class DocumentSerializer(ModulesSerializers, serializers.ModelSerializer):
 
 class DocumentLightSerializer(DocumentSerializer):
     class Meta(DocumentSerializer.Meta):
-        fields = ("id", "title", "publication_date", "document_type", "modules")
+        fields = (
+            "id",
+            "title",
+            "publication_date",
+            "document_type",
+            "modules",
+        )
         exclude = None
         modules_keys = ()
 

@@ -34,6 +34,7 @@ from services.crisalid.serializers import (
     StructureSerializer,
     StructureSuperLightSerializer,
 )
+from services.mistral.serializers import SimilaritySerializers
 from services.translator.serializers import auto_translated
 
 from .exceptions import (
@@ -83,6 +84,7 @@ class UserSettingsSerializer(serializers.ModelSerializer):
 @auto_translated
 class UserSerializer(
     ModulesSerializers,
+    SimilaritySerializers,
     PrivacySerializer,
     StringsImagesSerializer,
     serializers.ModelSerializer,
@@ -531,22 +533,6 @@ class UserAdminListSerializer(UserSerializer):
 
 
 @auto_translated
-class PeopleGroupSuperLightSerializer(serializers.ModelSerializer):
-    organization = serializers.SlugRelatedField(read_only=True, slug_field="code")
-
-    class Meta:
-        model = PeopleGroup
-        read_only_fields = [
-            "id",
-            "slug",
-            "name",
-            "short_description",
-            "organization",
-        ]
-        fields = read_only_fields
-
-
-@auto_translated
 class PeopleGroupLocationSerializer(BaseLocationSerializer):
     people_group = serializers.PrimaryKeyRelatedField(
         required=False, queryset=PeopleGroup.objects.all()
@@ -555,10 +541,6 @@ class PeopleGroupLocationSerializer(BaseLocationSerializer):
     class Meta(BaseLocationSerializer.Meta):
         model = PeopleGroupLocation
         fields = (*BaseLocationSerializer.Meta.fields, "people_group")
-
-
-class PeopleGroupLocationSuperLightSerializer(PeopleGroupLocationSerializer):
-    people_group = PeopleGroupSuperLightSerializer(read_only=True)
 
 
 class PeopleGroupAddLocationsSerializer(serializers.Serializer):
@@ -581,6 +563,7 @@ class PeopleGroupAddLocationsSerializer(serializers.Serializer):
 @auto_translated
 class PeopleGroupSerializer(
     ModulesSerializers,
+    SimilaritySerializers,
     StringsImagesSerializer,
     serializers.ModelSerializer,
 ):
@@ -712,7 +695,11 @@ class PeopleGroupLightSerializer(PeopleGroupSerializer):
     )
 
     class Meta(PeopleGroupSerializer.Meta):
-        read_only_fields = ["organization", "is_root", "publication_status"]
+        read_only_fields = [
+            "organization",
+            "is_root",
+            "publication_status",
+        ]
         fields = read_only_fields + [
             "id",
             "slug",
@@ -733,6 +720,25 @@ class PeopleGroupExtraLightSerializer(PeopleGroupLightSerializer):
     class Meta(PeopleGroupLightSerializer.Meta):
         fields = ("id", "slug", "name", "roles", "structure")
         modules_keys = ()
+
+
+@auto_translated
+class PeopleGroupSuperLightSerializer(PeopleGroupLightSerializer):
+    organization = serializers.SlugRelatedField(read_only=True, slug_field="code")
+
+    class Meta(PeopleGroupLightSerializer.Meta):
+        read_only_fields = [
+            "id",
+            "slug",
+            "name",
+            "short_description",
+            "organization",
+        ]
+        fields = read_only_fields
+
+
+class PeopleGroupLocationSuperLightSerializer(PeopleGroupLocationSerializer):
+    people_group = PeopleGroupSuperLightSerializer(read_only=True)
 
 
 @auto_translated
