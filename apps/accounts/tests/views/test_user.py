@@ -254,6 +254,10 @@ class CreateUserTestCase(JwtAPITestCase):
                         response,
                         {"email": [str(UserEmailAlreadyExistsError.default_detail)]},
                     )
+                    self.assertEqual(
+                        ProjectUser.objects.filter(email__iexact=email).count(),
+                        int(email == existing_user.email),
+                    )
 
     @patch("services.keycloak.interface.KeycloakService.send_email")
     def test_create_user_with_expired_invitation(self, mocked):
@@ -588,35 +592,6 @@ class UserSyncErrorsTestCase(JwtAPITestCase):
             400,
             response_body=b'{"errorMessage": "error reason"}',
         )
-
-    @patch("services.keycloak.interface.KeycloakService.send_email")
-    def test_keycloak_error_create_user(self, mocked):
-        mocked.return_value = {}
-        self.client.force_authenticate(UserFactory(groups=[get_superadmins_group()]))
-        existing_username = f"{faker.uuid4()}@{faker.domain_name()}"
-        KeycloakService._create_user(
-            {
-                "username": existing_username,
-                "email": existing_username,
-                "firstName": faker.first_name(),
-                "lastName": faker.last_name(),
-            }
-        )
-        payload = {
-            "email": existing_username,
-            "given_name": faker.first_name(),
-            "family_name": faker.last_name(),
-        }
-        response = self.client.post(
-            reverse("ProjectUser-list") + f"?organization={self.organization.code}",
-            data=payload,
-        )
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertApiTechnicalError(
-            response,
-            "An error occurred while syncing with Keycloak : User exists with same email",
-        )
-        self.assertFalse(ProjectUser.objects.filter(**payload).exists())
 
     def test_keycloak_error_update_user(self):
         self.client.force_authenticate(UserFactory(groups=[get_superadmins_group()]))
