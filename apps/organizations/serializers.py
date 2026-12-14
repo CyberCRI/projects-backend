@@ -308,6 +308,7 @@ class OrganizationSerializer(
             "banner_image_id",
             "logo_image_id",
             "team",
+            "enable_ia",
         ]
         modules_keys = ()
 
