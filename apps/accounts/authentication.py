@@ -12,6 +12,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.commons.mixins import HasPermissionsSetup
 from apps.invitations.models import Invitation
+from services.keycloak.interface import KeycloakService
 
 from .exceptions import (
     InactiveUserError,
@@ -58,9 +59,7 @@ class AdminAuthentication(OIDCAuthenticationBackend):
         return True
 
     def create_user(self, claims: dict):
-        return ProjectUser.import_from_keycloak(
-            claims[settings.SIMPLE_JWT["USER_ID_CLAIM"]]
-        )
+        return KeycloakService.import_user(claims[settings.SIMPLE_JWT["USER_ID_CLAIM"]])
 
 
 class ProjectJWTAuthentication(JWTAuthentication):
@@ -73,7 +72,7 @@ class ProjectJWTAuthentication(JWTAuthentication):
         """
         Create user if present in keycloak but not yet in Projects.
         """
-        return ProjectUser.import_from_keycloak(
+        return KeycloakService.import_user(
             payload[settings.SIMPLE_JWT["USER_ID_CLAIM"]]
         )
 

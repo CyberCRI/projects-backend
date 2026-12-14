@@ -149,6 +149,16 @@ class GroupHierarchyLoopError(ValidationError):
     default_code = "group_hierarchy_loop_error"
 
 
+class UserEmailAlreadyExistsError(ValidationError):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = _("A user with this email already exists")
+    default_code = "user_email_already_exists"
+
+    def __init__(self):
+        # Raised outside of the serializer validation: attach it to the field
+        super().__init__({"email": [self.default_detail]})
+
+
 class UserRoleAssignmentError(ValidationError):
     status_code = status.HTTP_400_BAD_REQUEST
     default_detail = _("You cannot assign this role to a user")

@@ -1,6 +1,5 @@
 import math
 import uuid
-from contextlib import suppress
 from datetime import date
 from functools import cached_property
 from typing import Any, Optional, TypeVar
@@ -9,7 +8,7 @@ from django.contrib.auth.models import AbstractUser, Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.fields import ArrayField
 from django.core.validators import MaxValueValidator
-from django.db import models, transaction
+from django.db import models
 from django.db.models import Q, QuerySet, UniqueConstraint
 from django.db.models.manager import Manager
 from django.http import Http404
@@ -20,7 +19,6 @@ from keycloak import KeycloakGetError
 
 from apps.accounts.utils import (
     default_onboarding_status,
-    get_default_group,
     get_group_permissions,
     get_superadmins_group,
 )
@@ -41,8 +39,6 @@ from apps.organizations.models import Organization
 from apps.projects.models import AbstractLocation, Project
 from apps.skills.models import Skill
 from services.keycloak.exceptions import RemoteKeycloakAccountNotFound
-from services.keycloak.interface import KeycloakService
-from services.keycloak.models import KeycloakAccount
 from services.translator.mixins import HasAutoTranslatedFields
 
 M = TypeVar("M", bound=models.Model)
@@ -110,6 +106,10 @@ class PeopleGroup(
             The permission groups related to this group.
         publication_status: CharField
             The visibility setting of the group.
+        keycloak_code: SlugField
+            Optional. Synced with the keycloak group
+            /organizations/{organization_code}/{keycloak_code}.
+            Unique per organization when set.
     """
 
     auto_translated_fields: list[str] = [
@@ -170,6 +170,7 @@ class PeopleGroup(
         verbose_name=_("visibility"),
     )
     is_root = models.BooleanField(default=False)
+    keycloak_code = models.SlugField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     permissions_up_to_date = models.BooleanField(default=False)
@@ -184,7 +185,12 @@ class PeopleGroup(
                 name="unique_root_group_per_organization",
                 fields=["organization"],
                 condition=Q(is_root=True),
-            )
+            ),
+            UniqueConstraint(
+                name="unique_keycloak_code_per_organization",
+                fields=["organization", "keycloak_code"],
+                condition=~Q(keycloak_code=""),
+            ),
         ]
         permissions = (("add_to_project", "Can add the group to a project's team"),)
 
@@ -448,51 +454,14 @@ class ProjectUser(
         try:
             return super().get_main_id(object_id, returned_field)
         except Http404 as e:
+            # Lazy import: services.keycloak.interface imports this module
+            from services.keycloak.interface import KeycloakService
+
             try:
-                user = cls.import_from_keycloak(object_id)
+                user = KeycloakService.import_user(object_id)
                 return getattr(user, returned_field)
             except (KeycloakGetError, RemoteKeycloakAccountNotFound):
                 raise Http404 from e
-
-    @classmethod
-    @transaction.atomic
-    def import_from_keycloak(cls, keycloak_id: str) -> "ProjectUser":
-        try:
-            keycloak_user = KeycloakService.get_user(keycloak_id)
-        except KeycloakGetError as err:
-            raise RemoteKeycloakAccountNotFound from err
-        user = cls.objects.create(
-            email=keycloak_user.get("username", ""),
-            given_name=keycloak_user.get("firstName", ""),
-            family_name=keycloak_user.get("lastName", ""),
-        )
-        keycloak_account = KeycloakAccount.objects.create(
-            keycloak_id=keycloak_id,
-            username=keycloak_user.get("username", ""),
-            email=keycloak_user.get("email", ""),
-            user=user,
-        )
-        KeycloakService.set_user_projects_groups(keycloak_account)
-        user.groups.add(get_default_group())
-        return user
-
-    def sync_groups_from_keycloak(self) -> "ProjectUser":
-        with suppress(KeycloakGetError):
-            keycloak_account = KeycloakService.set_user_projects_groups(
-                self.keycloak_account
-            )
-            return keycloak_account.user
-        return self
-
-    def add_to_keycloak_group(self, organization: Organization):
-        return KeycloakService.add_user_to_organization_group(
-            self.keycloak_account, organization
-        )
-
-    def remove_from_keycloak_group(self, organization: Organization):
-        return KeycloakService.remove_user_from_organization_group(
-            self.keycloak_account, organization
-        )
 
     def is_owned_by(self, user: "ProjectUser") -> bool:
         """Whether the given user is the owner of the object."""
