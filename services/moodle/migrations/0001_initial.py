@@ -26,7 +26,7 @@ class Migration(migrations.Migration):
                 ('enabled', models.BooleanField(default=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('organizations', models.ManyToManyField(blank=True, related_name='moodle_integrations', to='organizations.organization')),
+                ('organization', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='moodle_integrations', to='organizations.organization')),
             ],
         ),
         migrations.CreateModel(

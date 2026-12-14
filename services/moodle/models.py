@@ -22,8 +22,8 @@ class MoodleIntegration(TimestampedModelMixin):
             Moodle auth plugin of the users created by Projects. It must match how
             users log into Moodle so their account is linked on first login
             (oauth2 for Keycloak through Moodle OAuth 2 services).
-        organizations: ManyToManyField
-            Organizations using this integration.
+        organization: ForeignKey
+            Optional organization this integration belongs to.
         enabled: BooleanField
             Disabled integrations are not synced.
     """
@@ -32,8 +32,12 @@ class MoodleIntegration(TimestampedModelMixin):
     base_url = models.URLField()
     token = EncryptedTextField()
     auth_method = models.CharField(max_length=50, default="oauth2")
-    organizations = models.ManyToManyField(
-        "organizations.Organization", related_name="moodle_integrations", blank=True
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="moodle_integrations",
     )
     enabled = models.BooleanField(default=True)
 

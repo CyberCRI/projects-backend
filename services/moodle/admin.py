@@ -33,10 +33,9 @@ class MoodleIntegrationForm(forms.ModelForm):
 @admin.register(MoodleIntegration)
 class MoodleIntegrationAdmin(admin.ModelAdmin):
     form = MoodleIntegrationForm
-    list_display = ("name", "base_url", "auth_method", "enabled")
-    list_filter = ("enabled", "organizations")
+    list_display = ("name", "base_url", "organization", "auth_method", "enabled")
+    list_filter = ("enabled", "organization")
     search_fields = ("name", "base_url")
-    filter_horizontal = ("organizations",)
     actions = ["test_connection"]
 
     @admin.action(description="Test connection")

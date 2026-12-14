@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 15:54+0100\n"
+"POT-Creation-Date: 2026-12-14 10:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -101,11 +101,15 @@ msgstr "Peagrupp peab kuuluma samasse organisatsiooni"
 msgid "You are trying to create a loop in the group's hierarchy"
 msgstr "Püüad luua ahelat grupi hierarhias"
 
-#: apps/accounts/exceptions.py:154
+#: apps/accounts/exceptions.py:154 apps/invitations/exceptions.py:47
+msgid "A user with this email already exists"
+msgstr "Selle e-posti aadressiga kasutaja on juba olemas"
+
+#: apps/accounts/exceptions.py:164
 msgid "You cannot assign this role to a user"
 msgstr "Sa ei saa seda rolli kasutajale määrata"
 
-#: apps/accounts/exceptions.py:159
+#: apps/accounts/exceptions.py:169
 #, python-brace-format
 msgid "You cannot assign this role to a user : {role}"
 msgstr "Sa ei saa seda rolli kasutajale määrata: {role}"
@@ -333,10 +337,6 @@ msgstr "Sa ei saa kutse organisatsiooni muuta"
 #: apps/invitations/exceptions.py:41
 msgid "This user is already a member of this organization"
 msgstr "See kasutaja on juba selle organisatsiooni liige"
-
-#: apps/invitations/exceptions.py:47
-msgid "A user with this email already exists"
-msgstr "Selle e-posti aadressiga kasutaja on juba olemas"
 
 #: apps/invitations/exceptions.py:53
 msgid "This organization does not accept access requests"

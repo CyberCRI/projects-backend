@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 15:54+0100\n"
+"POT-Creation-Date: 2026-12-14 10:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -103,11 +103,15 @@ msgstr "Die übergeordnete Gruppe muss derselben Organisation angehören"
 msgid "You are trying to create a loop in the group's hierarchy"
 msgstr "Sie versuchen, eine Schleife in der Gruppenhierarchie zu erstellen"
 
-#: apps/accounts/exceptions.py:154
+#: apps/accounts/exceptions.py:154 apps/invitations/exceptions.py:47
+msgid "A user with this email already exists"
+msgstr "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits"
+
+#: apps/accounts/exceptions.py:164
 msgid "You cannot assign this role to a user"
 msgstr "Sie können diese Rolle keinem Benutzer zuweisen"
 
-#: apps/accounts/exceptions.py:159
+#: apps/accounts/exceptions.py:169
 #, python-brace-format
 msgid "You cannot assign this role to a user : {role}"
 msgstr "Sie können diese Rolle keinem Benutzer zuweisen: {role}"
@@ -346,10 +350,6 @@ msgstr "Sie können die Organisation einer Einladung nicht ändern"
 #: apps/invitations/exceptions.py:41
 msgid "This user is already a member of this organization"
 msgstr "Dieser Benutzer ist bereits Mitglied dieser Organisation"
-
-#: apps/invitations/exceptions.py:47
-msgid "A user with this email already exists"
-msgstr "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits"
 
 #: apps/invitations/exceptions.py:53
 msgid "This organization does not accept access requests"

@@ -1,7 +1,7 @@
 import uuid
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Case, Q, QuerySet, Value, When
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
@@ -75,6 +75,7 @@ from services.keycloak.interface import KeycloakService
 from .exceptions import (
     EmailTypeMissingError,
     PermissionNotFoundError,
+    UserEmailAlreadyExistsError,
 )
 from .filters import PeopleGroupFilter, UserFilter
 from .models import (
@@ -436,6 +437,21 @@ class UserViewSet(
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
+        email = serializer.validated_data.get("email", "")
+        try:
+            return self._perform_create(serializer)
+        except IntegrityError as e:
+            if ProjectUser.objects.filter(email__iexact=email).exists():
+                raise UserEmailAlreadyExistsError from e
+            raise
+        except KeycloakPostError as e:
+            if KeycloakService.get_users(
+                username=email, exact=True
+            ) or KeycloakService.get_users(email=email, exact=True):
+                raise UserEmailAlreadyExistsError from e
+            raise
+
+    def _perform_create(self, serializer):
         with transaction.atomic():
             if hasattr(self.request.user, "invitation"):
                 invitation = self.request.user.invitation

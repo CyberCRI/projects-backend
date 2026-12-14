@@ -12,6 +12,7 @@ from keycloak import KeycloakDeleteError
 from parameterized import parameterized
 from rest_framework import status
 
+from apps.accounts.exceptions import UserEmailAlreadyExistsError
 from apps.accounts.factories import (
     PeopleGroupFactory,
     SeedUserFactory,
@@ -218,6 +219,41 @@ class CreateUserTestCase(JwtAPITestCase):
         keycloak_user = KeycloakService.get_user(user.keycloak_id)
         self.assertIsNotNone(keycloak_user)
         self.assertListEqual(keycloak_user["requiredActions"], ["VERIFY_EMAIL"])
+
+    @patch("services.keycloak.interface.KeycloakService.send_email")
+    def test_create_user_with_existing_email(self, mocked):
+        mocked.return_value = {}
+        existing_user = SeedUserFactory()
+        keycloak_only_email = f"{faker.uuid4()}@{faker.domain_name()}"
+        KeycloakService._create_user(
+            {"email": keycloak_only_email, "username": keycloak_only_email}
+        )
+        invitation = InvitationFactory(
+            expire_at=make_aware(datetime.datetime.now() + datetime.timedelta(1)),
+            organization=self.organization,
+        )
+        admin = UserFactory(groups=[get_superadmins_group()])
+        for email in [existing_user.email, keycloak_only_email]:
+            for auth in [
+                {"user": admin},
+                {"token": invitation.token, "token_type": "Invite"},
+            ]:
+                with self.subTest(email=email, auth=list(auth)):
+                    self.client.force_authenticate(**auth)  # nosec
+                    response = self.client.post(
+                        reverse("ProjectUser-list")
+                        + f"?organization={self.organization.code}",
+                        data={
+                            "email": email,
+                            "given_name": faker.first_name(),
+                            "family_name": faker.last_name(),
+                        },
+                    )
+                    self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertApiValidationError(
+                        response,
+                        {"email": [str(UserEmailAlreadyExistsError.default_detail)]},
+                    )
 
     @patch("services.keycloak.interface.KeycloakService.send_email")
     def test_create_user_with_expired_invitation(self, mocked):

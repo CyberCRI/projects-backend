@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 15:54+0100\n"
+"POT-Creation-Date: 2026-12-14 10:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -99,11 +99,15 @@ msgstr ""
 msgid "You are trying to create a loop in the group's hierarchy"
 msgstr ""
 
-#: apps/accounts/exceptions.py:154
+#: apps/accounts/exceptions.py:154 apps/invitations/exceptions.py:47
+msgid "A user with this email already exists"
+msgstr ""
+
+#: apps/accounts/exceptions.py:164
 msgid "You cannot assign this role to a user"
 msgstr ""
 
-#: apps/accounts/exceptions.py:159
+#: apps/accounts/exceptions.py:169
 #, python-brace-format
 msgid "You cannot assign this role to a user : {role}"
 msgstr ""
@@ -306,10 +310,6 @@ msgstr ""
 
 #: apps/invitations/exceptions.py:41
 msgid "This user is already a member of this organization"
-msgstr ""
-
-#: apps/invitations/exceptions.py:47
-msgid "A user with this email already exists"
 msgstr ""
 
 #: apps/invitations/exceptions.py:53

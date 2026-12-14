@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 15:54+0100\n"
+"POT-Creation-Date: 2026-12-14 10:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -101,11 +101,15 @@ msgstr "El grup pare ha de pertànyer a la mateixa organització"
 msgid "You are trying to create a loop in the group's hierarchy"
 msgstr "Estàs intentant crear un bucle a la jerarquia del grup"
 
-#: apps/accounts/exceptions.py:154
+#: apps/accounts/exceptions.py:154 apps/invitations/exceptions.py:47
+msgid "A user with this email already exists"
+msgstr "Ja existeix un usuari amb aquest correu electrònic"
+
+#: apps/accounts/exceptions.py:164
 msgid "You cannot assign this role to a user"
 msgstr "No pots assignar aquest rol a un usuari"
 
-#: apps/accounts/exceptions.py:159
+#: apps/accounts/exceptions.py:169
 #, python-brace-format
 msgid "You cannot assign this role to a user : {role}"
 msgstr "No pots assignar aquest rol a un usuari: {role}"
@@ -334,10 +338,6 @@ msgstr "No pots canviar l'organització d'una invitació"
 #: apps/invitations/exceptions.py:41
 msgid "This user is already a member of this organization"
 msgstr "Aquest usuari ja és membre d'aquesta organització"
-
-#: apps/invitations/exceptions.py:47
-msgid "A user with this email already exists"
-msgstr "Ja existeix un usuari amb aquest correu electrònic"
 
 #: apps/invitations/exceptions.py:53
 msgid "This organization does not accept access requests"
