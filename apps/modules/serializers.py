@@ -21,14 +21,9 @@ class ModulesSerializers(serializers.ModelSerializer):
         # if modules is set queryparams , return list elements (for multiples modules)
         # get from priority
         if related_module.module_key_name in query:
-            print("related_module.module_key_name in", related_module.module_key_name)
             modules_keys = query.getlist(related_module.module_key_name)
         elif DEFAULT_QUERY_MODULES_KEYS in query:
-            print("DEFAULT_QUERY_MODULES_KEYS in", DEFAULT_QUERY_MODULES_KEYS)
-
             modules_keys = query.getlist(DEFAULT_QUERY_MODULES_KEYS)
-
-        print(modules_keys)
 
         # if modules is not set, get "default" values from Meta serializer
         if modules_keys is None:
@@ -37,7 +32,6 @@ class ModulesSerializers(serializers.ModelSerializer):
         if modules_keys is not None and "all" in modules_keys:
             modules_keys = self.Meta.model.get_related_module().modules_keys()
 
-        print("result for ", modules_keys)
         return tuple(modules_keys) if modules_keys is not None else None
 
     def get_modules(self, instance):

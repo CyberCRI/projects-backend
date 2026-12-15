@@ -132,7 +132,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
         self.client.force_authenticate(user)
         response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
+            reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()["results"]
@@ -164,7 +164,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         self.client.force_authenticate(user)
         response = self.client.get(
             reverse(
-                "RecommendedUsers-for-project",
+                "Recommendations-projects",
                 args=(self.organization.code, self.project.id),
             )
         )
@@ -192,11 +192,10 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         self.client.force_authenticate(user)
         response = self.client.get(
             reverse(
-                "RecommendedUsers-random-for-project",
+                "Recommendations-projects",
                 args=(self.organization.code, self.project.id),
-            )
-            + "?count=1"
-            + "&pool=2"
+                query={"ordering": "?"},
+            ),
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()
@@ -227,11 +226,10 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
         response = self.client.get(
             reverse(
-                "RecommendedUsers-random-for-user",
+                "Recommendations-users",
                 args=(self.organization.code,),
+                query={"ordering": "?"},
             )
-            + "?count=1"
-            + "&pool=2"
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()
@@ -255,7 +253,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         mocked_chat.return_value = self.chat_response_mocked_return(messages)
         mocked_embeddings.return_value = self.embedding_response_mocked_return(vector)
         response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
+            reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         embedding.refresh_from_db()
@@ -280,7 +278,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         mocked_chat.return_value = self.chat_response_mocked_return(messages)
         mocked_embeddings.return_value = self.embedding_response_mocked_return(vector)
         response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
+            reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         embedding = UserEmbedding.objects.filter(item=user)

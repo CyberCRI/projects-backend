@@ -10,7 +10,7 @@ mistral_router = DefaultRouter()
 
 organization_router_register(
     mistral_router,
-    r"recomendations",
+    r"recommendations",
     RecommendationsViewSet,
-    basename="reco",
+    basename="Recommendations",
 )

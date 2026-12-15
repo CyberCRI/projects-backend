@@ -830,21 +830,21 @@ class MultipleLookupsTestCase(JwtAPITestCase):
         self.client.force_authenticate(self.superadmin)
         response = self.client.get(
             reverse(
-                "RecommendedUsers-for-project",
+                "Recommendations-projects",
                 args=(self.organization.code, self.project.id),
             )
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         response = self.client.get(
             reverse(
-                "RecommendedUsers-for-project",
+                "Recommendations-projects",
                 args=(self.organization.code, self.project.slug),
             )
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         response = self.client.get(
             reverse(
-                "RecommendedUsers-for-project",
+                "Recommendations-projects",
                 args=(self.organization.code, self.outdated_project_slug),
             )
         )
