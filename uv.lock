@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.13.*"
 
 [[package]]
@@ -532,6 +532,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/23/db/6a03c235af2b298c5b3c56932629813e42170da8849132bda9938a392d37/django-6.0.11.tar.gz", hash = "sha256:54959d52de552eca94266c7d1ca5eff780245457432b0e8c4b26d43637bbc04e", size = 11021200, upload-time = "2026-12-02T12:54:49.499Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1b/dc/2ab1a854fe68dc801e932416b4187e6b1a83243b7329ec1307124ebab8c4/django-6.0.11-py3-none-any.whl", hash = "sha256:409d1ecf060c390f3538f782bfdd89c459152f477b530eb0285d1e73d17561ed", size = 8381331, upload-time = "2026-12-02T12:54:43.842Z" },
+]
+
+[[package]]
+name = "django-cleanup"
+version = "9.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4b/01/b15a8de8b9ec75ea157ec58f86411894ca1182305fabaee31193076e7f62/django_cleanup-9.0.0.tar.gz", hash = "sha256:bb9fb560aaf62959c81e31fa40885c36bbd5854d5aa21b90df2c7e4ba633531e", size = 17917, upload-time = "2024-09-18T21:58:06.089Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/87/d7/a83dc87c2383e125da29948f7bccf5b30126c087a5a831316482407a960f/django_cleanup-9.0.0-py3-none-any.whl", hash = "sha256:19f8b0e830233f9f0f683b17181f414672a0f48afe3ea3cc80ba47ae40ad880c", size = 10726, upload-time = "2024-09-18T21:58:04.626Z" },
 ]
 
 [[package]]
@@ -1602,7 +1611,6 @@ wheels = [
 name = "projects"
 version = "2.0.1"
 source = { virtual = "." }
-default-groups = "all"
 dependencies = [
     { name = "azure-ai-translation-text" },
     { name = "babel" },
@@ -1612,6 +1620,7 @@ dependencies = [
     { name = "certifi" },
     { name = "cryptography" },
     { name = "django" },
+    { name = "django-cleanup" },
     { name = "django-cors-headers" },
     { name = "django-debug-toolbar" },
     { name = "django-extensions" },
@@ -1685,8 +1694,8 @@ requires-dist = [
     { name = "celery", extras = ["redis"], specifier = ">=5.2.1,<6" },
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "cryptography", specifier = ">=50.0.0,<51" },
-    { name = "django", specifier = ">=6.0.5,<7" },
     { name = "django", specifier = ">=6.0.11,<7" },
+    { name = "django-cleanup", specifier = ">=9.0.0,<10" },
     { name = "django-cors-headers", specifier = ">=4.9.0,<5" },
     { name = "django-debug-toolbar", specifier = ">=8.0.0,<9" },
     { name = "django-extensions", specifier = ">=4.1.0,<5" },
