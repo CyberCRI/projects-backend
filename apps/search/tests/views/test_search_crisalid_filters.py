@@ -114,7 +114,6 @@ class SearchCrisalidFiltersTestCase(JwtAPITestCase, SearchTestCaseMixin):
     )
     def test_filter(self, params, expected):
         params = {
-            key: value.replace("LAB", str(self.lab.id))
-            for key, value in params.items()
+            key: value.replace("LAB", str(self.lab.id)) for key, value in params.items()
         }
         self.assertSetEqual(self.list_keys(**params), expected)
