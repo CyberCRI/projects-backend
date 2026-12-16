@@ -9,7 +9,7 @@ from apps.organizations.models import Organization
 from projects.celery import app
 from services.crisalid.bus.constant import CrisalidEventEnum, CrisalidTypeEnum
 from services.crisalid.bus.consumer import on_event
-from services.crisalid.interface import CrisalidService
+from services.crisalid.interface import CrisalidApolloService
 from services.crisalid.models import (
     CrisalidConfig,
     Document,
@@ -68,7 +68,7 @@ def create_researcher(crisalid_config_id: int, fields: dict):
     config = get_crisalid_config(crisalid_config_id)
     logger.info("receive %s for organization %s", fields, config.organization)
 
-    service = CrisalidService(config)
+    service = CrisalidApolloService(config)
 
     # fetch data from apollo
     data = service.profile(fields["uid"])
@@ -138,7 +138,7 @@ def create_document(crisalid_config_id: int, fields: dict):
     config = get_crisalid_config(crisalid_config_id)
     logger.info("receive %s for organization %s", fields, config.organization)
 
-    service = CrisalidService(config)
+    service = CrisalidApolloService(config)
 
     # fetch data from apollo
     data = service.document(fields["uid"])
@@ -174,7 +174,7 @@ def create_structure(crisalid_config_id: int, fields: dict):
     config = get_crisalid_config(crisalid_config_id)
     logger.info("receive %s for organization %s", fields, config.organization)
 
-    service = CrisalidService(config)
+    service = CrisalidApolloService(config)
 
     # fetch data from apollo
     data = service.structure(fields["uid"])

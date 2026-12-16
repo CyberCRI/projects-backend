@@ -4,7 +4,7 @@ import os
 
 from django.core.management.base import BaseCommand
 
-from services.crisalid.interface import CrisalidService
+from services.crisalid.interface import CrisalidApolloService
 from services.crisalid.models import CrisalidConfig
 from services.crisalid.utils.timer import timeit
 
@@ -40,7 +40,7 @@ class Command(BaseCommand):
 
     def populate_crisalid(
         self,
-        service: CrisalidService,
+        service: CrisalidApolloService,
         query: str,
         where: None = None,
         **options,
@@ -73,7 +73,7 @@ class Command(BaseCommand):
         config = CrisalidConfig.objects.get(organization__code=options["organization"])
         command = options["command"]
 
-        service = CrisalidService(config)
+        service = CrisalidApolloService(config)
         if command in ("all", "organization"):
             self.populate_crisalid(service, query="organizations", **options)
 

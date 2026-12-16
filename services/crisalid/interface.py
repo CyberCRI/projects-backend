@@ -7,7 +7,7 @@ from gql.transport.requests import RequestsHTTPTransport
 from services.crisalid.models import CrisalidConfig
 
 
-class CrisalidService:
+class CrisalidApolloService:
     QUERIES_DIRECTORY = "services/crisalid/queries"
     # nodes fragments used in a query file: #import "nodes/structure.graphql"
     IMPORT_PATTERN = re.compile(r'^#import "(.+)"$', re.MULTILINE)

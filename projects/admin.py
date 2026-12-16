@@ -1,4 +1,6 @@
 import os
+import re
+import unicodedata
 from functools import wraps
 from typing import Any
 
@@ -9,12 +11,21 @@ from django.urls import path
 from django.views import View
 
 
+# sanitize url , "Crisalid Importer" -> "crisalid-importer"
+def sanitize_url(value: str) -> str:
+    value = value.lower().strip()
+    value = unicodedata.normalize("NFKD", value)
+    value = value.encode("ascii", "ignore").decode("ascii")
+    value = re.sub(r"[^a-z0-9]+", "-", value)
+    return value.strip("-")
+
+
 class RouterExtraAdmin:
     """Router to add custom route to admin django (need to add ExtraAdminMixins to your views)"""
 
     def __init__(self, name: str, app_label: str | None = None):
         self.name = name
-        self.app_label = app_label or name
+        self.app_label = sanitize_url(app_label or name)
         self._register: list[tuple[str, type[View], dict, dict]] = []
 
     def register(
@@ -35,6 +46,9 @@ class RouterExtraAdmin:
             "permissions": permissions,
             "view_only": view_only,
         }
+
+        # sanitize_path
+        path = sanitize_url(path)
         self._register.append((os.path.join(self.app_label, path), view, kw_models, kw))
 
     @property
