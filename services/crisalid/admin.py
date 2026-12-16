@@ -711,14 +711,14 @@ class CrisalidPopulateImporter(ExtraAdminMixins, TemplateView):
 
 admin.site.register_extras(
     "Crisalid",
-    "Apollo importer",
+    "ApolloImporter",
     CrisalidApolloImporter,
     permissions={"superuser": True},
 )
 
 admin.site.register_extras(
     "Crisalid",
-    "Apollo populate",
+    "ApolloPopulate",
     CrisalidPopulateImporter,
     permissions={"superuser": True},
 )
