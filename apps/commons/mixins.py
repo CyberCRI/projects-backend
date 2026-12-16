@@ -137,46 +137,64 @@ class HasPermissionsSetup:
     instances' permissions.
     """
 
+    @staticmethod
+    def _permission_ids(permissions) -> set[int]:
+        """Extract permission PKs whether `permissions` is a QuerySet or an iterable."""
+        if isinstance(permissions, QuerySet):
+            return set(permissions.values_list("pk", flat=True))
+        return {p.pk for p in permissions}
+
     def setup_group_object_permissions(
-        self, group: Group, permissions: QuerySet[str]
+        self, group: Group, permissions: QuerySet[Permission]
     ) -> Group:
-        current_role_permissions = Permission.objects.filter(
-            groupobjectpermission__group=group
+        content_type = get_content_type(self)
+
+        # BUG FIX + optimisation : la requête d'origine (`groupobjectpermission__group=group`)
+        # récupérait les permissions du groupe sur TOUS les objets, pas seulement celui-ci.
+        # Un permission déjà accordée sur un autre objet était donc wrongly "déjà présente"
+        # et l'ajout pour cet objet était silencieusement sauté.
+        # On scope maintenant sur (group, content_type, object_pk) et on ne charge
+        # que des IDs : pas d'objets Permission entiers en mémoire, pas de `.difference()`
+        # qui évalue deux querysets complets.
+        current_ids = set(
+            GroupObjectPermission.objects.filter(
+                group=group, content_type=content_type, object_pk=str(self.pk)
+            ).values_list("permission_id", flat=True)
         )
-        permissions_to_remove = current_role_permissions.difference(permissions)
-        permissions_to_add = permissions.difference(current_role_permissions)
+        new_ids = self._permission_ids(permissions)
+
         # Bulk equivalent of guardian's `assign_perm` / `remove_perm` for each
         # permission (which run 2 queries per permission)
-        content_type = get_content_type(self)
         GroupObjectPermission.objects.bulk_create(
             [
                 GroupObjectPermission(
-                    group=group,
-                    permission=permission,
+                    group_id=group.pk,
+                    permission_id=permission_id,
                     content_type=content_type,
                     object_pk=str(self.pk),
                 )
-                for permission in permissions_to_add
+                for permission_id in new_ids - current_ids
             ],
             ignore_conflicts=True,
         )
-        permissions_to_remove_ids = [p.id for p in permissions_to_remove]
-        if permissions_to_remove_ids:
+
+        permissions_to_remove = list(current_ids - new_ids)
+        if permissions_to_remove:
             GroupObjectPermission.objects.filter(
                 group=group,
-                permission_id__in=permissions_to_remove_ids,
-                object_pk=self.pk,
+                content_type=content_type,
+                object_pk=str(self.pk),
+                permission_id__in=permissions_to_remove,
             ).delete()
         return group
 
     def setup_group_global_permissions(
-        self, group: Group, permissions: QuerySet[str]
+        self, group: Group, permissions: QuerySet[Permission]
     ) -> Group:
-        current_role_permissions = group.permissions.all()
-        permissions_to_remove = current_role_permissions.difference(permissions)
-        permissions_to_add = permissions.difference(current_role_permissions)
-        group.permissions.add(*permissions_to_add)
-        group.permissions.remove(*permissions_to_remove)
+        # `set()` calcule lui-même la différence en SQL : 1 opération au lieu de
+        # charger tous les Permission du groupe + 2 requêtes (add + remove).
+        # Sémantique identique à l'original : tout ce qui n'est pas dans `permissions` est retiré.
+        group.permissions.set(permissions)
         return group
 
     def get_or_create_group(self, name: str) -> Group:
@@ -186,17 +204,16 @@ class HasPermissionsSetup:
         )
         if created:
             self.groups.add(group)
-        try:
-            _ = group.data
-        except GroupData.DoesNotExist:
-            GroupData.objects.update_or_create(
-                group=group,
-                defaults={
-                    "role": name,
-                    "content_type": self.content_type,
-                    "object_id": self.pk,
-                },
-            )
+        # `get_or_create` remplace le try/except avec la même sémantique :
+        # ne fait rien si le GroupData existe déjà.
+        GroupData.objects.get_or_create(
+            group=group,
+            defaults={
+                "role": name,
+                "content_type": self.content_type,
+                "object_id": self.pk,
+            },
+        )
         return group
 
     def setup_permissions(self, user: Optional["ProjectUser"] = None):
@@ -205,7 +222,7 @@ class HasPermissionsSetup:
 
     @classmethod
     def batch_reassign_permissions(
-        cls, roles_permissions: tuple[str, Iterable[Permission]]
+        cls, roles_permissions: Iterable[tuple[str, Iterable[Permission]]]
     ):
         """
         Reassign permissions for all instances of the model.
@@ -215,7 +232,7 @@ class HasPermissionsSetup:
 
         Arguments:
         ----------
-            roles_permissions: A tuple containing the role names its permissions
+            roles_permissions: An iterable of tuples containing the role names and its permissions
             eg : roles_permissions=(
                 ("admins", QuerySet([<Permission: change_obj>, <Permission: delete_obj>])),
                 ("viewers", QuerySet([<Permission: view_obj>])),
@@ -224,52 +241,65 @@ class HasPermissionsSetup:
 
         cls.objects.update(permissions_up_to_date=False)
         content_type = ContentType.objects.get_for_model(cls)
+        roles_permissions = list(roles_permissions)
         roles = [role for role, _ in roles_permissions]
 
+        # Une seule passe sur la table : on ne charge que les PKs (l'original faisait
+        # 2 scans complets avec tous les champs de chaque instance en mémoire).
+        instance_pks = list(cls.objects.values_list("pk", flat=True))
+
         # Make sure all groups exist
-        groups_to_create = [
-            Group(name=f"{content_type.model}:#{instance.pk}:{role}")
-            for instance in cls.objects.all()
-            for role in roles
-        ]
         Group.objects.bulk_create(
-            groups_to_create, batch_size=1000, ignore_conflicts=True
+            [
+                Group(name=f"{content_type.model}:#{pk}:{role}")
+                for pk in instance_pks
+                for role in roles
+            ],
+            batch_size=1000,
+            ignore_conflicts=True,
         )
 
-        # Link groups to instances
-        group_names = [g.name for g in groups_to_create]
-        created_groups = {
-            group.name: group for group in Group.objects.filter(name__in=group_names)
-        }
+        # Link groups to instances — chunked `name__in` pour ne pas dépasser la
+        # limite de paramètres SQL (PostgreSQL : ~32767) sur les grosses tables.
+        group_names = [
+            f"{content_type.model}:#{pk}:{role}"
+            for pk in instance_pks
+            for role in roles
+        ]
+        created_groups: dict[str, int] = {}
+        for i in range(0, len(group_names), 1000):
+            chunk = group_names[i : i + 1000]
+            created_groups.update(
+                Group.objects.filter(name__in=chunk).values_list("name", "pk")
+            )
+
         through_model = cls.groups.through
         instance_field_name = cls._meta.model_name
         relationships = [
             through_model(
                 **{
-                    instance_field_name: instance,
-                    "group": created_groups[
-                        f"{content_type.model}:#{instance.pk}:{role}"
-                    ],
+                    f"{instance_field_name}_id": pk,
+                    "group_id": created_groups[f"{content_type.model}:#{pk}:{role}"],
                 }
             )
-            for instance in cls.objects.all()
+            for pk in instance_pks
             for role in roles
         ]
         through_model.objects.bulk_create(
             relationships, batch_size=1000, ignore_conflicts=True
         )
 
-        # Make sure all GroupData exist
+        # Make sure all GroupData exist — on ne charge que `id` et `name`.
         group_data_to_create = [
             GroupData(
-                group=group,
+                group_id=group.pk,
                 role=group.name.split(":")[-1],
                 content_type=content_type,
                 object_id=group.name.split(":")[-2][1:],
             )
             for group in Group.objects.filter(
                 name__startswith=f"{content_type.model}:#"
-            )
+            ).only("pk", "name")
         ]
         GroupData.objects.bulk_create(
             group_data_to_create,
@@ -280,26 +310,32 @@ class HasPermissionsSetup:
         )
 
         # Reassign permissions
-        permissions_to_create = []
         for role, permissions in roles_permissions:
-            groups_datas = GroupData.objects.filter(
-                role=role, content_type=content_type
-            )
-            permissions_to_create = [
-                GroupObjectPermission(
-                    group_id=data.group_id,
-                    permission=perm,
-                    object_pk=data.object_id,
-                    content_type=content_type,
-                )
-                for data in groups_datas
-                for perm in permissions
-            ]
+            permissions = list(
+                permissions
+            )  # queryset réévalué à chaque itération sinon
             GroupObjectPermission.objects.filter(
                 content_type=content_type, group__data__role=role
             ).exclude(permission__in=permissions).delete()
+
+            # On ne sélectionne que les 2 champs nécessaires au lieu de charger
+            # tous les GroupData complets.
+            groups_datas = GroupData.objects.filter(
+                role=role, content_type=content_type
+            ).values_list("group_id", "object_id")
             GroupObjectPermission.objects.bulk_create(
-                permissions_to_create, ignore_conflicts=True, batch_size=1000
+                [
+                    GroupObjectPermission(
+                        group_id=group_id,
+                        permission=perm,
+                        object_pk=object_pk,
+                        content_type=content_type,
+                    )
+                    for group_id, object_pk in groups_datas
+                    for perm in permissions
+                ],
+                ignore_conflicts=True,
+                batch_size=1000,
             )
         cls.objects.update(permissions_up_to_date=True)
 
