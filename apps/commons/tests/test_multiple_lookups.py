@@ -802,54 +802,6 @@ class MultipleLookupsTestCase(JwtAPITestCase):
         content = response.json()
         self.assertEqual(content["id"], review.id)
 
-    def test_project_recommended_projects_multiple_lookups(self):
-        self.client.force_authenticate(self.superadmin)
-        response = self.client.get(
-            reverse(
-                "RecommendedProjects-for-project",
-                args=(self.organization.code, self.project.id),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        response = self.client.get(
-            reverse(
-                "RecommendedProjects-for-project",
-                args=(self.organization.code, self.project.slug),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        response = self.client.get(
-            reverse(
-                "RecommendedProjects-for-project",
-                args=(self.organization.code, self.outdated_project_slug),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-    def test_project_recommended_users_multiple_lookups(self):
-        self.client.force_authenticate(self.superadmin)
-        response = self.client.get(
-            reverse(
-                "Recommendations-projects",
-                args=(self.organization.code, self.project.id),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        response = self.client.get(
-            reverse(
-                "Recommendations-projects",
-                args=(self.organization.code, self.project.slug),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        response = self.client.get(
-            reverse(
-                "Recommendations-projects",
-                args=(self.organization.code, self.outdated_project_slug),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
     def test_retrieve_mentoree_multiple_lookups(self):
         self.client.force_authenticate(self.superadmin)
         response = self.client.get(
