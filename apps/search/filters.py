@@ -12,14 +12,17 @@ from django.db.models import (
 )
 from django_filters import rest_framework as filters
 from opensearchpy.helpers.response import Response
+from rest_framework.exceptions import ValidationError
 from rest_framework.filters import SearchFilter
 
-from apps.accounts.models import PeopleGroup
+from apps.accounts.models import PeopleGroup, PeopleGroupLocation
 from apps.commons.filters import MultiValueCharFilter, UserMultipleIDFilter
+from apps.commons.models import GroupData
 from apps.commons.pagination import PageInfoLimitOffsetPagination
-from apps.commons.utils import ArrayPosition
+from apps.commons.utils import ArrayPosition, haversine_distance
 from apps.organizations.utils import get_below_hierarchy_codes
-from apps.projects.models import Project
+from apps.projects.models import Location, Project
+from services.crisalid.filters import ResearcherRelatedFilter, StructureRelatedFilter
 
 from .interface import OpenSearchService
 from .models import SearchObject
@@ -130,7 +133,19 @@ class MultiMatchPrefixSearchFieldsFilter(AbstractOpensearch):
         )
 
 
-class SearchObjectFilter(filters.FilterSet):
+class SearchObjectFilter(ResearcherRelatedFilter, StructureRelatedFilter):
+    # researcher filters only apply to users, structure filters to groups
+    researcher_prefix = "user__researcher__"
+    researcher_unaffected_types = (
+        SearchObject.SearchObjectType.PROJECT,
+        SearchObject.SearchObjectType.PEOPLE_GROUP,
+    )
+    structure_prefix = "people_group__structure__"
+    structure_unaffected_types = (
+        SearchObject.SearchObjectType.PROJECT,
+        SearchObject.SearchObjectType.USER,
+    )
+
     # Shared filters
     types = MultiValueCharFilter(field_name="type", lookup_expr="in")
     organizations = MultiValueCharFilter(method="filter_organizations")
@@ -143,6 +158,7 @@ class SearchObjectFilter(filters.FilterSet):
     needs_mentor_on = MultiValueCharFilter(method="filter_needs_mentor_on")
     # Project filters
     languages = MultiValueCharFilter(method="filter_languages")
+    life_status = MultiValueCharFilter(method="filter_life_status")
     categories = MultiValueCharFilter(method="filter_categories")
     members = UserMultipleIDFilter(method="filter_members")
     tags = MultiValueCharFilter(method="filter_tags")
@@ -175,6 +191,24 @@ class SearchObjectFilter(filters.FilterSet):
 
     managed_groups = filters.BooleanFilter(method="filter_managed_groups")
 
+    in_my_groups = filters.BooleanFilter(method="filter_in_my_groups")
+
+    # Date filters (inclusive, by day: YYYY-MM-DD)
+    created_after = filters.DateFilter(method="filter_created_after")
+    created_before = filters.DateFilter(method="filter_created_before")
+    last_update_after = filters.DateFilter(
+        field_name="last_update", lookup_expr="date__gte"
+    )
+    last_update_before = filters.DateFilter(
+        field_name="last_update", lookup_expr="date__lte"
+    )
+
+    # Geo filter: `near=<lat>,<lng>` and `radius=<km>` (read by filter_near)
+    near = filters.CharFilter(method="filter_near")
+    radius = filters.NumberFilter(method="filter_radius")
+
+    DEFAULT_RADIUS_KM = 10.0
+
     def filter_organizations(self, queryset, name, value):
         return queryset.filter(
             Q(project__organizations__code__in=get_below_hierarchy_codes(value))
@@ -199,12 +233,21 @@ class SearchObjectFilter(filters.FilterSet):
         ).distinct()
 
     def filter_languages(self, queryset, name, value):
+        # projects: content language, users: interface language
+        unaffected_types = [SearchObject.SearchObjectType.PEOPLE_GROUP]
+        return queryset.filter(
+            Q(project__language__in=value)
+            | Q(user__language__in=value)
+            | Q(type__in=unaffected_types)
+        ).distinct()
+
+    def filter_life_status(self, queryset, name, value):
         unaffected_types = [
             SearchObject.SearchObjectType.USER,
             SearchObject.SearchObjectType.PEOPLE_GROUP,
         ]
         return queryset.filter(
-            Q(project__language__in=value) | Q(type__in=unaffected_types)
+            Q(project__life_status__in=value) | Q(type__in=unaffected_types)
         ).distinct()
 
     def filter_categories(self, queryset, name, value):
@@ -421,12 +464,107 @@ class SearchObjectFilter(filters.FilterSet):
             Q(people_group__in=groups) | Q(type__in=unaffected_types)
         ).distinct()
 
+    def filter_in_my_groups(self, queryset, name, value):
+        """
+        Keep the groups the user is a member of, their other members and their
+        projects (team or featured). Ignored for anonymous users.
+        """
+        user = getattr(self.request, "user", None)
+        if not value or not user or user.is_anonymous:
+            return queryset
+        my_groups = PeopleGroup.objects.filter(
+            groups__users=user, is_root=False
+        ).distinct()
+        member_roles = (
+            GroupData.Role.LEADERS,
+            GroupData.Role.MANAGERS,
+            GroupData.Role.MEMBERS,
+        )
+        return queryset.filter(
+            Q(
+                type=SearchObject.SearchObjectType.PEOPLE_GROUP,
+                people_group__in=my_groups,
+            )
+            | Q(
+                type=SearchObject.SearchObjectType.PROJECT,
+                project__groups__people_groups__in=my_groups,
+            )
+            | Q(
+                type=SearchObject.SearchObjectType.PROJECT,
+                project__people_groups__in=my_groups,
+            )
+            | (
+                Q(
+                    type=SearchObject.SearchObjectType.USER,
+                    user__groups__people_groups__in=my_groups,
+                    user__groups__data__role__in=member_roles,
+                )
+                & ~Q(user=user)
+            )
+        ).distinct()
+
+    def _filter_created(self, queryset, lookup, value):
+        return queryset.filter(
+            Q(**{f"project__created_at__{lookup}": value})
+            | Q(**{f"people_group__created_at__{lookup}": value})
+            | Q(**{f"user__created_at__{lookup}": value})
+        )
+
+    def filter_created_after(self, queryset, name, value):
+        return self._filter_created(queryset, "date__gte", value)
+
+    def filter_created_before(self, queryset, name, value):
+        return self._filter_created(queryset, "date__lte", value)
+
+    @staticmethod
+    def _parse_near(value: str) -> tuple[float, float]:
+        try:
+            lat, lng = (float(part) for part in value.split(","))
+        except ValueError as err:
+            raise ValidationError(
+                {"near": "Expected '<latitude>,<longitude>', e.g. '48.8566,2.3522'."}
+            ) from err
+        if not -90 <= lat <= 90 or not -180 <= lng <= 180:
+            raise ValidationError(
+                {"near": "Latitude must be in [-90, 90], longitude in [-180, 180]."}
+            )
+        return lat, lng
+
+    def filter_radius(self, queryset, name, value):
+        # only used by filter_near
+        return queryset
+
+    def filter_near(self, queryset, name, value):
+        """
+        Keep projects and groups with at least one location within `radius` km
+        of the `near` point. Users have no geocoded location: unaffected.
+        """
+        lat, lng = self._parse_near(value)
+        radius = self.form.cleaned_data.get("radius")
+        radius = self.DEFAULT_RADIUS_KM if radius is None else float(radius)
+        if radius <= 0:
+            raise ValidationError({"radius": "Must be greater than 0."})
+
+        def within_radius(model, related_field: str):
+            return (
+                model.objects.annotate(distance=haversine_distance(lat, lng))
+                .filter(distance__lte=radius)
+                .values(related_field)
+            )
+
+        return queryset.filter(
+            Q(project__in=within_radius(Location, "project_id"))
+            | Q(people_group__in=within_radius(PeopleGroupLocation, "people_group_id"))
+            | Q(type=SearchObject.SearchObjectType.USER)
+        )
+
     class Meta:
         model = SearchObject
         fields = [
             "types",
             "organizations",
             "languages",
+            "life_status",
             "categories",
             "members",
             "sdgs",
@@ -445,4 +583,13 @@ class SearchObjectFilter(filters.FilterSet):
             "exclude_groups_in_group",
             "exclude_users_in_group",
             "managed_groups",
+            "in_my_groups",
+            "created_after",
+            "created_before",
+            "last_update_after",
+            "last_update_before",
+            "near",
+            "radius",
+            *ResearcherRelatedFilter.base_filters,
+            *StructureRelatedFilter.base_filters,
         ]

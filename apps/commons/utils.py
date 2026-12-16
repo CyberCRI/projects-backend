@@ -16,7 +16,8 @@ from django.core.cache import cache
 from django.core.files import File
 from django.core.files.base import ContentFile
 from django.db import reset_queries
-from django.db.models import Func, Model, Value
+from django.db.models import F, FloatField, Func, Model, Value
+from django.db.models.functions import ASin, Cos, Least, Power, Radians, Sin, Sqrt
 from django.forms import IntegerField
 from django.urls import reverse
 from PIL import Image as PILImage
@@ -64,6 +65,33 @@ class ArrayPosition(Func):
         first_arg = Value(list(items), output_field=ArrayField(base_field))
         expressions = (first_arg,) + expressions
         super().__init__(*expressions, output_field=output_field, **extra)
+
+
+EARTH_RADIUS_KM = 6371.0
+
+
+def haversine_distance(
+    lat: float, lng: float, lat_field: str = "lat", lng_field: str = "lng"
+):
+    """
+    Database expression of the great-circle distance (in km) between the point
+    (`lat`, `lng`) and the point stored in the row's `lat_field`/`lng_field`.
+
+    Examples
+    --------
+    >>> Location.objects.annotate(distance=haversine_distance(48.85, 2.35))
+    """
+
+    def val(number: float) -> Value:
+        return Value(float(number), output_field=FloatField())
+
+    dlat = Radians(F(lat_field) - val(lat)) / val(2)
+    dlng = Radians(F(lng_field) - val(lng)) / val(2)
+    a = Power(Sin(dlat), val(2)) + Cos(Radians(val(lat))) * Cos(
+        Radians(F(lat_field))
+    ) * Power(Sin(dlng), val(2))
+    # Least() guards asin() against float rounding slightly above 1
+    return val(2 * EARTH_RADIUS_KM) * ASin(Least(Sqrt(a), val(1)))
 
 
 def iter_img_b64(soup: BeautifulSoup):
