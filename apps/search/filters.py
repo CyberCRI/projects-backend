@@ -22,6 +22,7 @@ from apps.commons.pagination import PageInfoLimitOffsetPagination
 from apps.commons.utils import ArrayPosition, haversine_distance
 from apps.organizations.utils import get_below_hierarchy_codes
 from apps.projects.models import Location, Project
+from services.crisalid.filters import ResearcherRelatedFilter, StructureRelatedFilter
 
 from .interface import OpenSearchService
 from .models import SearchObject
@@ -132,7 +133,19 @@ class MultiMatchPrefixSearchFieldsFilter(AbstractOpensearch):
         )
 
 
-class SearchObjectFilter(filters.FilterSet):
+class SearchObjectFilter(ResearcherRelatedFilter, StructureRelatedFilter):
+    # researcher filters only apply to users, structure filters to groups
+    researcher_prefix = "user__researcher__"
+    researcher_unaffected_types = (
+        SearchObject.SearchObjectType.PROJECT,
+        SearchObject.SearchObjectType.PEOPLE_GROUP,
+    )
+    structure_prefix = "people_group__structure__"
+    structure_unaffected_types = (
+        SearchObject.SearchObjectType.PROJECT,
+        SearchObject.SearchObjectType.USER,
+    )
+
     # Shared filters
     types = MultiValueCharFilter(field_name="type", lookup_expr="in")
     organizations = MultiValueCharFilter(method="filter_organizations")
@@ -577,4 +590,6 @@ class SearchObjectFilter(filters.FilterSet):
             "last_update_before",
             "near",
             "radius",
+            *ResearcherRelatedFilter.base_filters,
+            *StructureRelatedFilter.base_filters,
         ]

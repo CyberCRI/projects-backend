@@ -1,11 +1,12 @@
 from django_filters import rest_framework as filters
 
 from apps.commons.filters import MultiValueCharFilter
+from services.crisalid.filters import ResearcherRelatedFilter, StructureRelatedFilter
 
 from .models import PeopleGroup, ProjectUser
 
 
-class PeopleGroupFilter(filters.FilterSet):
+class PeopleGroupFilter(StructureRelatedFilter):
     organizations = MultiValueCharFilter(method="filter_organizations")
     type = MultiValueCharFilter(field_name="type", lookup_expr="in")
     is_root = filters.BooleanFilter(field_name="is_root")
@@ -25,10 +26,16 @@ class PeopleGroupFilter(filters.FilterSet):
 
     class Meta:
         model = PeopleGroup
-        fields = ["organizations", "type", "is_root", "managed_groups"]
+        fields = [
+            "organizations",
+            "type",
+            "is_root",
+            "managed_groups",
+            *StructureRelatedFilter.base_filters,
+        ]
 
 
-class UserFilter(filters.FilterSet):
+class UserFilter(ResearcherRelatedFilter):
     organizations = MultiValueCharFilter(method="filter_organizations")
     current_org_pk = MultiValueCharFilter(method="filter_current_org_pk")
     current_org_role = MultiValueCharFilter(method="filter_current_org_role")
@@ -79,4 +86,5 @@ class UserFilter(filters.FilterSet):
             "needs_mentor",
             "can_mentor_on",
             "needs_mentor_on",
+            *ResearcherRelatedFilter.base_filters,
         ]
