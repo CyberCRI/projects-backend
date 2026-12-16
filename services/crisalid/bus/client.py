@@ -108,7 +108,9 @@ class CrisalidBusClient:
                         context, parameters["host"]
                     )
 
-                self._conn = pika.BlockingConnection(**connection_parameters)
+                self._conn = pika.BlockingConnection(
+                    pika.ConnectionParameters(**connection_parameters)
+                )
                 self._channel = self._conn.channel()
                 exchange = self.CRISALID_EXCHANGE
                 self._channel.exchange_declare(
