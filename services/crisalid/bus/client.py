@@ -1,5 +1,6 @@
 import json
 import logging
+import ssl
 import time
 from threading import Event
 
@@ -15,6 +16,8 @@ from services.crisalid.bus.constant import (
 from services.crisalid.models import CrisalidConfig, Structure
 
 from .consumer import crisalid_consumer
+
+context = ssl.create_default_context()
 
 
 class CrisalidBusClient:
@@ -52,7 +55,12 @@ class CrisalidBusClient:
             "port": url.port,
             "user": self.config.crisalidbus_username,
             "password": self.config.crisalidbus_password,
+            "ssl": url.scheme == "https",
         }
+        if parameters["ssl"] and not parameters["port"]:
+            parameters["port"] = 443
+        elif not parameters["port"]:
+            parameters.pop("port")
 
         if not all(parameters.values()):
             # safe remove password to not showing in log
@@ -88,14 +96,19 @@ class CrisalidBusClient:
                     parameters["user"], parameters["password"]
                 )
 
-                self._conn = pika.BlockingConnection(
-                    pika.ConnectionParameters(
-                        host=parameters["host"],
-                        port=parameters["port"],
-                        credentials=credentials,
-                        virtual_host="/",
+                connection_parameters = {
+                    "host": parameters["host"],
+                    "port": parameters["port"],
+                    "credentials": credentials,
+                    "virtual_host": "/",
+                    "heartbeat": 60,
+                }
+                if parameters["ssl"]:
+                    connection_parameters["ssl_options"] = pika.SSLOptions(
+                        context, parameters["host"]
                     )
-                )
+
+                self._conn = pika.BlockingConnection(**connection_parameters)
                 self._channel = self._conn.channel()
                 exchange = self.CRISALID_EXCHANGE
                 self._channel.exchange_declare(
