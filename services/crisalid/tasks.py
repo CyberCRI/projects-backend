@@ -259,7 +259,7 @@ def populate_apollo_data(organization_code: str, command: str, **kw):
         command,
     )
 
-    management.call_command("populate_crisalid", command, **kw)
+    management.call_command("populate_crisalid", organization_code, command, **kw)
 
 
 @app.task(name="Update Researcher Bio generate by Ia")
