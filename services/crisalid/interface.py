@@ -1,13 +1,17 @@
+import logging
 import re
 from typing import Any
 
 from gql import Client, gql
+from gql.transport.exceptions import TransportError
 from gql.transport.requests import RequestsHTTPTransport
 
 from services.crisalid.models import CrisalidConfig
 
+logger = logging.getLogger(__name__)
 
-class CrisalidService:
+
+class CrisalidApolloService:
     QUERIES_DIRECTORY = "services/crisalid/queries"
     # nodes fragments used in a query file: #import "nodes/structure.graphql"
     IMPORT_PATTERN = re.compile(r'^#import "(.+)"$', re.MULTILINE)
@@ -15,6 +19,9 @@ class CrisalidService:
     def __init__(self, config: CrisalidConfig):
         self.transport = RequestsHTTPTransport(
             url=config.apollo_url, headers={"X-API-Key": config.apollo_token}
+        )
+        logger.info(
+            "Create CrisalidApollo service from url %r, %r", config.apollo_url, config
         )
         self.client = Client(
             transport=self.transport, fetch_schema_from_transport=False
@@ -31,15 +38,22 @@ class CrisalidService:
         Returns:
             - Dict[str, Any]: The query result.
         """
+
+        logger.debug("Run %r", query_file)
         with open(f"{self.QUERIES_DIRECTORY}/{query_file}.graphql") as f:
             query = f.read()
         fragments = []
         for path in self.IMPORT_PATTERN.findall(query):
             with open(f"{self.QUERIES_DIRECTORY}/{path}") as f:
                 fragments.append(f.read())
-        return self.client.execute(
-            gql("\n".join([query, *fragments])), variable_values=kwargs
-        )
+
+        try:
+            return self.client.execute(
+                gql("\n".join([query, *fragments])), variable_values=kwargs
+            )
+        except TransportError as exc:
+            logger.exception(f"Erreur Apollo : {exc}")
+            raise
 
     def journals(
         self, limit: int = 100, offset: int = 0, **kwargs

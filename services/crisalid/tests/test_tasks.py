@@ -222,7 +222,7 @@ class TestCrisalidTasks(test.TestCase):
         self.assertEqual(iden.value, "hals-truc")
         self.assertEqual(iden.harvester, DocumentIdentifier.Harvester.HAL.value)
 
-    @patch("services.crisalid.tasks.CrisalidService")
+    @patch("services.crisalid.tasks.CrisalidApolloService")
     def test_child_creates_missing_parent(self, service):
         # child is imported before its parent: parent is created (node only)
         PopulateStructure(self.config).multiple(
@@ -327,7 +327,7 @@ class TestUnchangedPersonEvent(test.TestCase):
             ],
         }
 
-    @patch("services.crisalid.tasks.CrisalidService")
+    @patch("services.crisalid.tasks.CrisalidApolloService")
     def test_relations_changed(self, service):
         fields = self.fields(
             [
@@ -356,7 +356,7 @@ class TestUnchangedPersonEvent(test.TestCase):
         self.assertEqual(membership.end_date, datetime.date(2024, 1, 1))
         self.assertNotIn(self.researcher.user, group_of("local-LAB").members.all())
 
-    @patch("services.crisalid.tasks.CrisalidService")
+    @patch("services.crisalid.tasks.CrisalidApolloService")
     def test_unknown_researcher(self, service):
         fields = self.fields([])
         fields["identifiers"] = [{"type": "idhals", "value": "hal-unknown"}]
