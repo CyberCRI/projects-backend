@@ -92,7 +92,7 @@ class ProjectModules(AbstractModules):
         return self.instance.linked_projects.filter(project__in=self._user_projects())
 
     def similars(self) -> QuerySet[Project]:
-        return self.instance.similars().filter(pk__in=self._user_projects())
+        return self.instance.similars(queryset=self._user_projects())
 
     def locations(self) -> QuerySet[Location]:
         return self.instance.locations.all()

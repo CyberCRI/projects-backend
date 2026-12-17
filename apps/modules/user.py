@@ -28,7 +28,7 @@ class UserModules(AbstractModules):
 
     @organization_related
     def similars(self) -> BaseManager[ProjectUser]:
-        return self.instance.similars().filter(pk__in=self.user.get_user_queryset())
+        return self.instance.similars(queryset=self.user.get_user_queryset())
 
     @organization_related
     def mentor(self) -> BaseManager[Mentoring]:

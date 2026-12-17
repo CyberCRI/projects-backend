@@ -50,9 +50,7 @@ class ResearcherModules(AbstractModules):
 
     @organization_related
     def similars(self) -> BaseManager[Researcher]:
-        return self.instance.similars().filter(
-            user__pk__in=self.user.get_user_queryset()
-        )
+        return self.instance.similars(queryset=self.user.get_user_queryset())
 
     @organization_related
     def affiliated(self) -> BaseManager[Researcher]:

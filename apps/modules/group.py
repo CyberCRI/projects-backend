@@ -65,9 +65,7 @@ class PeopleGroupModules(AbstractModules):
         )
 
     def similars(self) -> QuerySet[PeopleGroup]:
-        return self.instance.similars().filter(
-            pk__in=self.user.get_people_group_queryset()
-        )
+        return self.instance.similars(queryset=self.user.get_people_group_queryset())
 
     def subgroups(self) -> QuerySet[PeopleGroup]:
         return self.instance.children.filter(
