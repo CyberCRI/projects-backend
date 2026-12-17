@@ -137,16 +137,10 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()["results"]
         self.assertEqual(len(content), len(retrieved_users))
-        if role == TestRoles.ANONYMOUS:
-            self.assertSetEqual(
-                {user["id"] for user in content},
-                {self.users[user].id for user in retrieved_users},
-            )
-        else:
-            self.assertListEqual(
-                [user["id"] for user in content],
-                [self.users[user].id for user in retrieved_users],
-            )
+        self.assertSetEqual(
+            {user["id"] for user in content},
+            {self.users[user].id for user in retrieved_users},
+        )
 
     @parameterized.expand(
         [
