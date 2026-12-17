@@ -87,8 +87,12 @@ class MoodleSignalsTestCase(JwtAPITestCase):
         cohort = MoodleCohortFactory()
         with self.captureOnCommitCallbacks(execute=True):
             cohort.people_groups.add(*people_groups)
-        mocked_cohort.assert_called_once_with(
-            cohort.id, [people_group.id for people_group in people_groups]
+        mocked_cohort.assert_called_once()
+        cohort_id, people_group_ids = mocked_cohort.call_args.args
+        self.assertEqual(cohort_id, cohort.id)
+        # The ids come from a set, their order is not guaranteed
+        self.assertCountEqual(
+            people_group_ids, [people_group.id for people_group in people_groups]
         )
 
     def test_link_course_reverse(self, mocked_user, mocked_cohort, mocked_course):
