@@ -186,7 +186,7 @@ class UserSerializer(
         write_only=True, required=False, allow_null=True
     )
 
-    settings = UserSettingsSerializer(allow_null=True)
+    settings = UserSettingsSerializer(allow_null=True, required=False)
 
     class Meta:
         model = ProjectUser

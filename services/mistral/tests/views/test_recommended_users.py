@@ -165,7 +165,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         response = self.client.get(
             reverse(
                 "Recommendations-projects",
-                args=(self.organization.code),
+                args=(self.organization.code,),
             )
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -193,7 +193,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         response = self.client.get(
             reverse(
                 "Recommendations-projects",
-                args=(self.organization.code, self.project.id),
+                args=(self.organization.code,),
                 query={"ordering": "?"},
             ),
         )

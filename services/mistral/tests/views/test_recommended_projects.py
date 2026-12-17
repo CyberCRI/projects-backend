@@ -150,7 +150,7 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
             UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
         self.client.force_authenticate(user)
         response = self.client.get(
-            reverse("Recommendation-projects", args=(self.organization.code,))
+            reverse("Recommendations-projects", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()["results"]
@@ -158,39 +158,6 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
         self.assertListEqual(
             [project["id"] for project in content],
             [self.projects[project].id for project in retrieved_projects],
-        )
-
-    @parameterized.expand(
-        [
-            (TestRoles.ANONYMOUS, ["public"]),
-            (TestRoles.DEFAULT, ["public"]),
-            (TestRoles.SUPERADMIN, ["member", "org", "private", "public"]),
-            (TestRoles.ORG_ADMIN, ["member", "org", "private", "public"]),
-            (TestRoles.ORG_FACILITATOR, ["member", "org", "private", "public"]),
-            (TestRoles.ORG_USER, ["org", "public"]),
-            (TestRoles.ORG_VIEWER, ["org", "public"]),
-            (TestRoles.PROJECT_OWNER, ["member", "public"]),
-            (TestRoles.PROJECT_REVIEWER, ["member", "public"]),
-            (TestRoles.PROJECT_MEMBER, ["member", "public"]),
-        ]
-    )
-    def test_project_recommended_random_projects(self, role, retrieved_projects):
-        user = self.get_parameterized_test_user(role, instances=[self.member_project])
-        self.client.force_authenticate(user)
-        response = self.client.get(
-            reverse(
-                "RecommendedProjects-random-for-project",
-                args=(self.organization.code, self.project.id),
-            )
-            + "?count=1"
-            + "&pool=2"
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()
-        self.assertEqual(len(content), 1)
-        self.assertIn(
-            content[0]["id"],
-            [self.projects[project].id for project in retrieved_projects[:2]],
         )
 
     @parameterized.expand(
@@ -223,11 +190,10 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
             UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
         response = self.client.get(
             reverse(
-                "RecommendedProjects-random-for-user",
+                "Recommendations-projects",
                 args=(self.organization.code,),
+                query={"ordering": "?"},
             )
-            + "?count=1"
-            + "&pool=2"
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()
