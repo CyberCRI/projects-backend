@@ -80,6 +80,7 @@ class ProjectsByUserEmailsTestCase(JwtAPITestCase):
                     "slug": self.project.slug,
                     "title": self.project.title,
                     "life_status": self.project.life_status,
+                    "created_at": self.project.created_at.isoformat(),
                     "updated_at": self.project.updated_at.isoformat(),
                 }
             ],
