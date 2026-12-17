@@ -11,6 +11,7 @@ from services.crisalid.models.document import DocumentJournal
 @register_module(Document)
 class DocumentModules(AbstractModules):
     instance: Document
+    module_key_name = "modules_documents"
 
     def similars(self) -> QuerySet[Document]:
         return self.instance.similars()

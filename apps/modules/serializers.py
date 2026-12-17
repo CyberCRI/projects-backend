@@ -3,6 +3,8 @@ from functools import cached_property
 from django.http import QueryDict
 from rest_framework import serializers
 
+from apps.modules.base import DEFAULT_QUERY_MODULES_KEYS, AbstractModules
+
 
 class ModulesSerializers(serializers.ModelSerializer):
     """Modules serializers to return how many elements is linked to objects"""
@@ -15,9 +17,14 @@ class ModulesSerializers(serializers.ModelSerializer):
         query = request.query_params if request else QueryDict()
 
         modules_keys = None
+        related_module: AbstractModules = self.Meta.model.get_related_module()
         # if modules is set queryparams , return list elements (for multiples modules)
-        if "modules" in query:
-            modules_keys = query.getlist("modules")
+        # get from priority
+        if related_module.module_key_name in query:
+            modules_keys = query.getlist(related_module.module_key_name)
+        elif DEFAULT_QUERY_MODULES_KEYS in query:
+            modules_keys = query.getlist(DEFAULT_QUERY_MODULES_KEYS)
+
         # if modules is not set, get "default" values from Meta serializer
         if modules_keys is None:
             modules_keys = getattr(self.Meta, "modules_keys", None)

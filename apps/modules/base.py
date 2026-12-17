@@ -12,6 +12,8 @@ from apps.organizations.models import Organization
 
 IGNORE_MODULES_FUNCTION = "IGNORE_MODULES_FUNCTION"
 
+DEFAULT_QUERY_MODULES_KEYS = "modules"
+
 
 def ignore_method(method):
     """ingore modules methods"""
@@ -21,6 +23,8 @@ def ignore_method(method):
 
 class AbstractModules:
     """abstract class for modules/queryset declarations"""
+
+    module_key_name = DEFAULT_QUERY_MODULES_KEYS
 
     def __init__(
         self,
@@ -88,19 +92,37 @@ class AbstractModules:
 
     @classmethod
     @ignore_method
-    def ApiParameter(cls, **kw):  # noqa: N802
+    def ApiParameter(cls, **kw) -> list[OpenApiParameter]:  # noqa: N802
         """generate OpenApiParameter from modules class"""
         enum = ("none", "all", *cls.modules_keys())
-        return OpenApiParameter(
-            name="modules",
+
+        def _open_api_parameter(
+            name: str = AbstractModules.module_key_name,
             description="modules keys to returns",
-            required=False,
-            type=str,
-            many=True,
-            enum=enum,
-            default=None,
             **kw,
-        )
+        ):
+            return OpenApiParameter(
+                name=name,
+                description=description,
+                required=False,
+                type=str,
+                many=True,
+                enum=enum,
+                default=None,
+                **kw,
+            )
+
+        parameters = [_open_api_parameter()]
+
+        if cls.module_key_name != DEFAULT_QUERY_MODULES_KEYS:
+            parameters.append(
+                _open_api_parameter(
+                    name=cls.module_key_name,
+                    description="specifique modules keys to returns",
+                )
+            )
+
+        return parameters
 
 
 _modules: dict[type[models.Model], AbstractModules] = {}

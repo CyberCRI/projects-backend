@@ -1,7 +1,7 @@
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 
-from apps.accounts.models import PeopleGroup, PrivacySettings
+from apps.accounts.models import PeopleGroup, PrivacySettings, UserSettings
 
 
 @receiver(post_save, sender="accounts.ProjectUser")
@@ -9,6 +9,7 @@ def create_privacy_settings(sender, instance, created, **kwargs):
     """Create the associated privacy settings at user's creation."""
     if created:
         PrivacySettings.objects.get_or_create(user=instance)
+        UserSettings.objects.get_or_create(user=instance)
 
 
 @receiver(post_save, sender="organizations.Organization")

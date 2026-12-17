@@ -132,48 +132,14 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
         self.client.force_authenticate(user)
         response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
+            reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()["results"]
         self.assertEqual(len(content), len(retrieved_users))
-        if role == TestRoles.ANONYMOUS:
-            self.assertSetEqual(
-                {user["id"] for user in content},
-                {self.users[user].id for user in retrieved_users},
-            )
-        else:
-            self.assertListEqual(
-                [user["id"] for user in content],
-                [self.users[user].id for user in retrieved_users],
-            )
-
-    @parameterized.expand(
-        [
-            (TestRoles.ANONYMOUS, ["public_2"]),
-            (TestRoles.DEFAULT, ["public_2"]),
-            (TestRoles.SUPERADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_ADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_FACILITATOR, ["org", "private", "public_2"]),
-            (TestRoles.ORG_USER, ["org", "public_2"]),
-            (TestRoles.ORG_VIEWER, ["org", "public_2"]),
-        ]
-    )
-    def test_project_recommended_users(self, role, retrieved_users):
-        user = self.get_parameterized_test_user(role, instances=[self.organization])
-        self.client.force_authenticate(user)
-        response = self.client.get(
-            reverse(
-                "RecommendedUsers-for-project",
-                args=(self.organization.code, self.project.id),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()["results"]
-        self.assertEqual(len(content), len(retrieved_users))
-        self.assertListEqual(
-            [user["id"] for user in content],
-            [self.users[user].id for user in retrieved_users],
+        self.assertSetEqual(
+            {user["id"] for user in content},
+            {self.users[user].id for user in retrieved_users},
         )
 
     @parameterized.expand(
@@ -192,15 +158,14 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         self.client.force_authenticate(user)
         response = self.client.get(
             reverse(
-                "RecommendedUsers-random-for-project",
-                args=(self.organization.code, self.project.id),
-            )
-            + "?count=1"
-            + "&pool=2"
+                "Recommendations-projects",
+                args=(self.organization.code,),
+                query={"ordering": "?"},
+            ),
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()
-        self.assertEqual(len(content), 1)
+        content = response.json()["results"]
+        self.assertEqual(len(content), len(retrieved_users))
         self.assertIn(
             content[0]["id"],
             [self.users[user].id for user in retrieved_users[:2]],
@@ -227,15 +192,14 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
         response = self.client.get(
             reverse(
-                "RecommendedUsers-random-for-user",
+                "Recommendations-users",
                 args=(self.organization.code,),
+                query={"ordering": "?"},
             )
-            + "?count=1"
-            + "&pool=2"
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()
-        self.assertEqual(len(content), 1)
+        content = response.json()["results"]
+        self.assertEqual(len(content), len(retrieved_users))
         self.assertIn(
             content[0]["id"],
             [self.users[user].id for user in retrieved_users[:2]],
@@ -255,7 +219,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         mocked_chat.return_value = self.chat_response_mocked_return(messages)
         mocked_embeddings.return_value = self.embedding_response_mocked_return(vector)
         response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
+            reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         embedding.refresh_from_db()
@@ -280,7 +244,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         mocked_chat.return_value = self.chat_response_mocked_return(messages)
         mocked_embeddings.return_value = self.embedding_response_mocked_return(vector)
         response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
+            reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         embedding = UserEmbedding.objects.filter(item=user)

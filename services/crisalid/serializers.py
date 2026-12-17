@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import PeopleGroup, ProjectUser
 from apps.commons.fields import PrivacySettingProtectedMethodField
-from apps.commons.serializers import PrivacySerializer
+from apps.commons.serializers import ExludeSerializerField, PrivacySerializer
 from apps.files.serializers import ImageSerializer
 from apps.modules.serializers import ModulesSerializers
 from apps.skills.models import Tag
@@ -24,6 +24,7 @@ from services.crisalid.models.award import AwardContributor
 from services.crisalid.models.funding import Funding
 from services.crisalid.models.structure import StructureDomain
 from services.crisalid.models.teaching import Teaching, TeachingDomain
+from services.mistral.serializers import SimilaritySerializers
 from services.translator.serializers import auto_translated
 
 
@@ -64,7 +65,10 @@ class ResearcherDomainsSerializer(serializers.ModelSerializer):
 
 @auto_translated
 class ResearcherSerializer(
-    ModulesSerializers, PrivacySerializer, serializers.ModelSerializer
+    ExludeSerializerField,
+    ModulesSerializers,
+    PrivacySerializer,
+    serializers.ModelSerializer,
 ):
     user = ProjectUserMinimalSerializer()
     # TODO(remi): change privacy field for identifiers (not based in socials)
@@ -128,7 +132,9 @@ class DocumentDomainsSerializer(serializers.ModelSerializer):
 
 
 @auto_translated
-class DocumentSerializer(ModulesSerializers, serializers.ModelSerializer):
+class DocumentSerializer(
+    ModulesSerializers, SimilaritySerializers, serializers.ModelSerializer
+):
     contributors = ResearcherSerializerSuperLight(many=True)
     identifiers = IdentifierSerializer(many=True)
 
@@ -139,7 +145,13 @@ class DocumentSerializer(ModulesSerializers, serializers.ModelSerializer):
 
 class DocumentLightSerializer(DocumentSerializer):
     class Meta(DocumentSerializer.Meta):
-        fields = ("id", "title", "publication_date", "document_type", "modules")
+        fields = (
+            "id",
+            "title",
+            "publication_date",
+            "document_type",
+            "modules",
+        )
         exclude = None
         modules_keys = ()
 

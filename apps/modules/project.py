@@ -31,6 +31,7 @@ from apps.projects.models import (
 @register_module(Project)
 class ProjectModules(AbstractModules):
     instance: Project
+    module_key_name = "modules_projects"
 
     @organization_related
     def members(self) -> QuerySet[ProjectUser]:
@@ -91,7 +92,7 @@ class ProjectModules(AbstractModules):
         return self.instance.linked_projects.filter(project__in=self._user_projects())
 
     def similars(self) -> QuerySet[Project]:
-        return self.instance.similars().filter(pk__in=self._user_projects())
+        return self.instance.similars(queryset=self._user_projects())
 
     def locations(self) -> QuerySet[Location]:
         return self.instance.locations.all()

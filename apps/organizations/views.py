@@ -396,7 +396,7 @@ class OrganizationViewSet(viewsets.ModelViewSet):
                 required=False,
                 type=int | str,
             ),
-            PeopleGroupModules.ApiParameter(),
+            *PeopleGroupModules.ApiParameter(),
         ],
         responses=PeopleGroupHierarchySerializer,
     )
