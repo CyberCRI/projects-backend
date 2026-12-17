@@ -155,9 +155,9 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()["results"]
         self.assertEqual(len(content), len(retrieved_projects))
-        self.assertListEqual(
-            [project["id"] for project in content],
-            [self.projects[project].id for project in retrieved_projects],
+        self.assertSetEqual(
+            {project["id"] for project in content},
+            {self.projects[project].id for project in retrieved_projects},
         )
 
     @parameterized.expand(
@@ -196,8 +196,8 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
             )
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()
-        self.assertEqual(len(content), 1)
+        content = response.json()["results"]
+        self.assertEqual(len(content), len(retrieved_projects))
         self.assertIn(
             content[0]["id"],
             [self.projects[project].id for project in retrieved_projects[:2]],

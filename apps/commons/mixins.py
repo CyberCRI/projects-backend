@@ -521,9 +521,11 @@ class HasEmbedding:
     def vectorize(self, name="embedding"):
         embedding = self.get_embedding(name)
         if not embedding:
-            self.embedding = self.get_model_embedding(name)(item=self)
-            self.embedding.save()
-        self.embedding.vectorize()
+            embedding = self.get_model_embedding(name)(item=self)
+            embedding.save()
+            setattr(self, name, embedding)
+        embedding.vectorize()
+        return embedding
 
     def similars(
         self,
@@ -531,7 +533,8 @@ class HasEmbedding:
         threshold: float | None = None,
         queryset: BaseManager[Model] | None = None,
         model_embedding: type["MistralEmbedding"] | None = None,
-        name="embedding",
+        name: str = "embedding",
+        auto_create: bool = True,
     ) -> BaseManager[Self]:
         """return similars documents"""
 
@@ -541,7 +544,10 @@ class HasEmbedding:
         queryset = queryset if queryset is not None else type(self).objects.all()
 
         if not embedding:
-            return queryset.none()
+            if not auto_create:
+                return queryset.none()
+
+            embedding = self.vectorize(name)
 
         model_embedding = (
             model_embedding

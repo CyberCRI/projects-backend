@@ -110,10 +110,11 @@ class RecommendationsViewSet(
             .filter(
                 score__activity__gte=0.37,
             )
+            .order_by("-score__score")
         )
 
         if self.request.user.is_anonymous:
-            projects_qs.order_by("-score__score")
+            projects_qs = projects_qs.order_by("-score__score")
         elif self.request.user.is_researcher:
             projects_qs = self.request.user.researcher.similars(
                 threshold=self._threshold,

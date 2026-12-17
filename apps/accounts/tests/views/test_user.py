@@ -811,8 +811,10 @@ class FilterSearchOrderUserTestCase(JwtAPITestCase):
 
     def test_search_with_current_org_pk(self):
         response = self.client.get(
-            reverse("ProjectUser-list")
-            + f"?search=ABC&current_org_pk={self.organization.pk}"
+            reverse(
+                "ProjectUser-list",
+                query={"search": "ABC", "current_org_pk": self.organization.pk},
+            )
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()["results"][0]["id"], self.user_a.id)

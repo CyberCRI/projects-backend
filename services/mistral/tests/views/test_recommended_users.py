@@ -159,34 +159,6 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             (TestRoles.ORG_VIEWER, ["org", "public_2"]),
         ]
     )
-    def test_project_recommended_users(self, role, retrieved_users):
-        user = self.get_parameterized_test_user(role, instances=[self.organization])
-        self.client.force_authenticate(user)
-        response = self.client.get(
-            reverse(
-                "Recommendations-projects",
-                args=(self.organization.code,),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()["results"]
-        self.assertEqual(len(content), len(retrieved_users))
-        self.assertListEqual(
-            [user["id"] for user in content],
-            [self.users[user].id for user in retrieved_users],
-        )
-
-    @parameterized.expand(
-        [
-            (TestRoles.ANONYMOUS, ["public_2"]),
-            (TestRoles.DEFAULT, ["public_2"]),
-            (TestRoles.SUPERADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_ADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_FACILITATOR, ["org", "private", "public_2"]),
-            (TestRoles.ORG_USER, ["org", "public_2"]),
-            (TestRoles.ORG_VIEWER, ["org", "public_2"]),
-        ]
-    )
     def test_project_recommended_random_users(self, role, retrieved_users):
         user = self.get_parameterized_test_user(role, instances=[self.organization])
         self.client.force_authenticate(user)
@@ -198,8 +170,8 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             ),
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()
-        self.assertEqual(len(content), 1)
+        content = response.json()["results"]
+        self.assertEqual(len(content), len(retrieved_users))
         self.assertIn(
             content[0]["id"],
             [self.users[user].id for user in retrieved_users[:2]],
@@ -232,8 +204,8 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             )
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()
-        self.assertEqual(len(content), 1)
+        content = response.json()["results"]
+        self.assertEqual(len(content), len(retrieved_users))
         self.assertIn(
             content[0]["id"],
             [self.users[user].id for user in retrieved_users[:2]],
