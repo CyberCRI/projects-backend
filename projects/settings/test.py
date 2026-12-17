@@ -9,6 +9,7 @@ MIDDLEWARE = [
 ]
 
 ENVIRONMENT = "test"
+FIELD_ENCRYPTION_KEYS = ["H_rcBYg7SyJ_qFUNafB-02jeGB11jvbi-5AIox9A5iI="]  # nosec
 FRONTEND_URL = "http://frontend.com"
 
 

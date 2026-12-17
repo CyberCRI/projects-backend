@@ -456,6 +456,13 @@ class StructureResearcherSerializer(serializers.ModelSerializer):
         return code
 
 
+class PositionCodeSerializer(serializers.Serializer):
+    """HCERES position code of a researcher in a structure, with its label"""
+
+    code = serializers.CharField()
+    label = serializers.CharField()
+
+
 class ResearcherStructureSerializer(serializers.ModelSerializer):
     """researcher of a structure, with its position (annotated in structure modules)"""
 

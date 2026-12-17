@@ -1,24 +1,41 @@
 from django_filters import rest_framework as filters
 
 from apps.commons.filters import MultiValueCharFilter
+from services.crisalid.filters import ResearcherRelatedFilter, StructureRelatedFilter
 
 from .models import PeopleGroup, ProjectUser
 
 
-class PeopleGroupFilter(filters.FilterSet):
+class PeopleGroupFilter(StructureRelatedFilter):
     organizations = MultiValueCharFilter(method="filter_organizations")
     type = MultiValueCharFilter(field_name="type", lookup_expr="in")
     is_root = filters.BooleanFilter(field_name="is_root")
+    managed_groups = filters.BooleanFilter(method="filter_managed_groups")
 
     def filter_organizations(self, queryset, name, value):
         return queryset.filter(organization__code__in=value)
 
+    def filter_managed_groups(self, queryset, name, value):
+        """Keep only the groups the user can add to a project's team."""
+        if not value:
+            return queryset
+        user = getattr(self.request, "user", None)
+        if not user or user.is_anonymous:
+            return queryset.none()
+        return queryset.filter(id__in=user.get_managed_groups())
+
     class Meta:
         model = PeopleGroup
-        fields = ["organizations", "type", "is_root"]
+        fields = [
+            "organizations",
+            "type",
+            "is_root",
+            "managed_groups",
+            *StructureRelatedFilter.base_filters,
+        ]
 
 
-class UserFilter(filters.FilterSet):
+class UserFilter(ResearcherRelatedFilter):
     organizations = MultiValueCharFilter(method="filter_organizations")
     current_org_pk = MultiValueCharFilter(method="filter_current_org_pk")
     current_org_role = MultiValueCharFilter(method="filter_current_org_role")
@@ -69,4 +86,5 @@ class UserFilter(filters.FilterSet):
             "needs_mentor",
             "can_mentor_on",
             "needs_mentor_on",
+            *ResearcherRelatedFilter.base_filters,
         ]

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 17:14+0100\n"
+"POT-Creation-Date: 2026-12-14 10:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -103,11 +103,15 @@ msgstr "Le groupe parent doit appartenir à la même organisation"
 msgid "You are trying to create a loop in the group's hierarchy"
 msgstr "Vous essayez de créer une boucle dans la hiérarchie des groupes"
 
-#: apps/accounts/exceptions.py:154
+#: apps/accounts/exceptions.py:154 apps/invitations/exceptions.py:47
+msgid "A user with this email already exists"
+msgstr "Un·e utilisateur·rice avec cette adresse email existe déjà"
+
+#: apps/accounts/exceptions.py:164
 msgid "You cannot assign this role to a user"
 msgstr "Vous ne pouvez pas assigner ce rôle à un·e utilisateur·ice"
 
-#: apps/accounts/exceptions.py:159
+#: apps/accounts/exceptions.py:169
 #, python-brace-format
 msgid "You cannot assign this role to a user : {role}"
 msgstr "Vous ne pouvez pas assigner ce rôle à un·e utilisateur·ice : {role}"
@@ -233,7 +237,7 @@ msgstr "Vous n'avez pas la permission de suivre ce projet"
 msgid "You don't have the permission to follow this project : {project_title}"
 msgstr "Vous n'avez pas la permission de suivre ce projet : {project_title}"
 
-#: apps/feedbacks/exceptions.py:45 apps/projects/exceptions.py:128
+#: apps/feedbacks/exceptions.py:45 apps/projects/exceptions.py:140
 msgid "You cannot reply to a reply"
 msgstr "Vous ne pouvez pas répondre à une réponse"
 
@@ -340,10 +344,6 @@ msgstr "Vous ne pouvez pas changer l'organisation d'une invitation"
 msgid "This user is already a member of this organization"
 msgstr "Cet·te utilisateur·rice est déjà membre de cette organisation"
 
-#: apps/invitations/exceptions.py:47
-msgid "A user with this email already exists"
-msgstr "Un·e utilisateur·rice avec cette adresse email existe déjà"
-
 #: apps/invitations/exceptions.py:53
 msgid "This organization does not accept access requests"
 msgstr "Cette organisation n'accepte pas les demandes d'accès"
@@ -358,7 +358,6 @@ msgstr "Une demande d'accès pour cet·te utilisateur·rice existe déjà"
 
 #: apps/invitations/templates/access_requests_base.html:56
 #: services/keycloak/templates/keycloak_base.html:56
-#: services/keycloak/templates/mood_sso_base.html:56
 msgid ""
 "\n"
 "          Need any help?\n"
@@ -400,7 +399,6 @@ msgstr ""
 
 #: apps/invitations/templates/access_requests_base.html:71
 #: services/keycloak/templates/keycloak_base.html:71
-#: services/keycloak/templates/mood_sso_base.html:66
 msgid ""
 "\n"
 "          We hope you'll enjoy our new platform!\n"
@@ -417,7 +415,6 @@ msgstr ""
 #: apps/invitations/templates/access_requests_base.html:83
 #: apps/skills/templates/mentorship_base.html:206
 #: services/keycloak/templates/keycloak_base.html:83
-#: services/keycloak/templates/mood_sso_base.html:78
 msgid ""
 "\n"
 "          Made with ❤️ by Learning Planet Institute.\n"
@@ -1549,38 +1546,46 @@ msgid "You do not have the rights to add a project in this organization"
 msgstr "Vous ne pouvez pas ajouter de projet dans cette organisation"
 
 #: apps/projects/exceptions.py:38
+msgid "You do not have the rights to add this user to the project"
+msgstr "Vous ne pouvez pas ajouter cet utilisateur au projet"
+
+#: apps/projects/exceptions.py:44
+msgid "You do not have the rights to add this group to the project"
+msgstr "Vous ne pouvez pas ajouter ce groupe au projet"
+
+#: apps/projects/exceptions.py:50
 msgid "You cannot modify a locked project"
 msgstr "Vous ne pouvez pas modifier un projet verrouillé"
 
-#: apps/projects/exceptions.py:47
+#: apps/projects/exceptions.py:59
 msgid "The organizations parameter is mandatory"
 msgstr "Le paramètre organizations est obligatoire"
 
-#: apps/projects/exceptions.py:53
+#: apps/projects/exceptions.py:65
 msgid "This user is the owner of several projects"
 msgstr "Cet utilisateur est propriétaire de plusieurs projets"
 
-#: apps/projects/exceptions.py:59
+#: apps/projects/exceptions.py:71
 msgid "The project does not belong to any of the given organizations"
 msgstr "Le projet n'appartient à aucune des organisations données"
 
-#: apps/projects/exceptions.py:80
+#: apps/projects/exceptions.py:92
 msgid "You cannot remove all the owners of a project"
 msgstr "Vous ne pouvez pas supprimer tou·te·s les éditeur·ices d'un projet"
 
-#: apps/projects/exceptions.py:86
+#: apps/projects/exceptions.py:98
 msgid "A project must belong to at least one organization"
 msgstr "Un projet doit appartenir à au moins une organisation"
 
-#: apps/projects/exceptions.py:92
+#: apps/projects/exceptions.py:104
 msgid "Only a reviewer can change this project's visibility"
 msgstr "Seul un correcteur peut modifier la visibilité de ce projet"
 
-#: apps/projects/exceptions.py:98
+#: apps/projects/exceptions.py:110
 msgid "You cannot empty the description of a project"
 msgstr "Vous ne pouvez pas vider la description d'un projet"
 
-#: apps/projects/exceptions.py:105
+#: apps/projects/exceptions.py:117
 msgid ""
 "A project cannot be in a category if it doesn't belong to one of the "
 "project's organizations"
@@ -1588,20 +1593,20 @@ msgstr ""
 "Un projet ne peut pas être dans une catégorie si elle n'appartient pas à "
 "l'une des organisations du projet"
 
-#: apps/projects/exceptions.py:112
+#: apps/projects/exceptions.py:124
 msgid "A project can't be linked to itself"
 msgstr "Un projet ne peut pas être lié à lui-même"
 
-#: apps/projects/exceptions.py:117
+#: apps/projects/exceptions.py:129
 #, python-brace-format
 msgid "The project '{project_title}' can't be linked to itself"
 msgstr "Le projet '{project_title}' ne peut pas être lié à lui-même"
 
-#: apps/projects/exceptions.py:134
+#: apps/projects/exceptions.py:146
 msgid "A message cannot be a reply to itself"
 msgstr "Un message ne peut pas être une réponse à lui-même"
 
-#: apps/projects/exceptions.py:140
+#: apps/projects/exceptions.py:152
 msgid "You cannot change the type of a project's tab"
 msgstr "Vous ne pouvez pas changer le type d'un onglet de projet"
 
@@ -4335,7 +4340,6 @@ msgstr ""
 #: services/keycloak/templates/admin_created/mail.html:28
 #: services/keycloak/templates/force_reset_password/mail.html:28
 #: services/keycloak/templates/invitation/mail.html:28
-#: services/keycloak/templates/mood_sso_create/mail.html:33
 #, python-format
 msgid ""
 "\n"
@@ -4526,182 +4530,6 @@ msgstr ""
 "\n"
 "Confirmez votre adresse email pour commencer à utiliser %(org_name)s "
 "Projects\n"
-
-#: services/keycloak/templates/mood_sso_base.html:61
-msgid ""
-"\n"
-"          For questions or assistance, you can <a class=\"lpi-link\" "
-"href=\"mailto:mood@learningplanetinstitute.org\">email us</a>. We will come "
-"back to you during business hours (mon-fri 9am-6pm) as fast as we can.\n"
-"          "
-msgstr ""
-"\n"
-"          Pour toute question ou demande d'assistance, <a class=\"lpi-link\" "
-"href=\"mailto:mood@learningplanetinstitute.org\">vous pouvez nous contacter "
-"par email</a>. Nous reviendrons vers vous pendant les heures de travail (du "
-"lundi au vendredi, de 9h à 18h) aussi vite que possible.\n"
-"          "
-
-#: services/keycloak/templates/mood_sso_create/mail.html:8
-#: services/keycloak/templates/mood_sso_switch/mail.html:8
-#, python-format
-msgid ""
-"\n"
-"    Hello %(given_name)s,\n"
-"    "
-msgstr ""
-"\n"
-"    Bonjour %(given_name)s,\n"
-"    "
-
-#: services/keycloak/templates/mood_sso_create/mail.html:13
-msgid ""
-"\n"
-"    The Learning Planet Institute Hub now uses a unique login system for all "
-"our platforms.\n"
-"    "
-msgstr ""
-"\n"
-"    Le Learning Planet Institute Hub utilise désormais un système de "
-"connexion unique pour toutes nos plateformes.\n"
-"    "
-
-#: services/keycloak/templates/mood_sso_create/mail.html:18
-msgid ""
-"\n"
-"    To access your account on the Learning Planet Institute Hub, you need to "
-"set a new password. This account will also allow you to access all our "
-"platforms using the same credentials.\n"
-"    "
-msgstr ""
-"\n"
-"    Pour accéder à votre compte sur le Learning Planet Institute Hub, vous "
-"devez définir un nouveau mot de passe. Ce compte vous permettra également "
-"d'accéder à toutes nos plateformes en utilisant les mêmes identifiants.\n"
-"    "
-
-#: services/keycloak/templates/mood_sso_create/mail.html:23
-msgid ""
-"\n"
-"    If you already have an account on the Projects platform, please contact "
-"us at <a class=\"lpi-link\" "
-"href=\"mailto:mood@learningplanetinstitute.org\">mood@learningplanetinstitute.org</"
-"a>. \n"
-"    "
-msgstr ""
-"\n"
-"    Si vous avez déjà un compte sur la plateforme Projects, veuillez nous "
-"contacter à <a class=\"lpi-link\" "
-"href=\"mailto:mood@learningplanetinstitute.org\">mood@learningplanetinstitute.org</"
-"a>. \n"
-"    "
-
-#: services/keycloak/templates/mood_sso_create/mail.html:28
-msgid ""
-"\n"
-"    Click to create your password\n"
-"    "
-msgstr ""
-"\n"
-"    Cliquez pour créer votre mot de passe\n"
-"    "
-
-#: services/keycloak/templates/mood_sso_create/mail.txt:2
-#, python-format
-msgid ""
-"\n"
-"Hello %(given_name)s,\n"
-"The Learning Planet Institute Hub now uses a unique login system for all our "
-"platforms.\n"
-"To access your account on the Learning Planet Institute Hub, you need to set "
-"a new password. This account will also allow you to access all our platforms "
-"using the same credentials.\n"
-"If you already have an account on the Projects platform, please contact us "
-"at mood@learningplanetinstitute.org.\n"
-"Click to create your password : %(link)s\n"
-"Link expires on %(expiration_date)s at %(expiration_time)s. Click here to "
-"request a new link : %(refresh_link)s\n"
-msgstr ""
-"\n"
-"Bonjour %(given_name)s,\n"
-"Le Learning Planet Institute Hub utilise désormais un système de connexion "
-"unique pour toutes nos plateformes.\n"
-"Pour accéder à votre compte sur le Learning Planet Institute Hub, vous devez "
-"définir un nouveau mot de passe. Ce compte vous permettra également "
-"d'accéder à toutes nos plateformes en utilisant les mêmes identifiants.\n"
-"Si vous avez déjà un compte sur la plateforme Projects, veuillez nous "
-"contacter à l'adresse mood@learningplanetinstitute.org.\n"
-"Cliquez pour créer votre mot de passe : %(link)s\n"
-"Le lien expire le %(expiration_date)s à %(expiration_time)s. Cliquez ici "
-"pour demander un nouveau lien : %(refresh_link)s\n"
-
-#: services/keycloak/templates/mood_sso_create/object.txt:2
-#: services/keycloak/templates/mood_sso_switch/object.txt:2
-msgid ""
-"\n"
-"Learning Planet Institute Hub unified account !\n"
-msgstr ""
-"\n"
-"Compte unique pour le Learning Planet Institute Hub !\n"
-
-#: services/keycloak/templates/mood_sso_switch/mail.html:13
-msgid ""
-"\n"
-"    The Learning Planet Institute Hub now uses a unique login system for all "
-"our platforms. To access your account on the Learning Planet Institute Hub, "
-"you now need to use the same username and password that you use for the "
-"Projects platform.\n"
-"    "
-msgstr ""
-"\n"
-"    Le Learning Planet Institute Hub utilise désormais un système de "
-"connexion unique pour toutes nos plateformes. Pour accéder à votre compte "
-"sur le Learning Planet Institute Hub, vous devez désormais utiliser les "
-"mêmes identifiants que pour la plateforme Projects.\n"
-"    "
-
-#: services/keycloak/templates/mood_sso_switch/mail.html:18
-msgid ""
-"\n"
-"    Go to Projects Platform\n"
-"    "
-msgstr ""
-"\n"
-"    Accéder à la plateforme Projects\n"
-"    "
-
-#: services/keycloak/templates/mood_sso_switch/mail.html:23
-msgid ""
-"\n"
-"    Go to Learning Planet Institute Hub\n"
-"    "
-msgstr ""
-"\n"
-"    Accéder au Learning Planet Institute Hub\n"
-"    "
-
-#: services/keycloak/templates/mood_sso_switch/mail.txt:2
-#, python-format
-msgid ""
-"\n"
-"Hello %(given_name)s,\n"
-"The Learning Planet Institute Hub now uses a unique login system for all our "
-"platforms. To access your account on the Learning Planet Institute Hub, you "
-"now need to use the same username and password that you use for the Projects "
-"platform.\n"
-"Go to Projects platform : https://projects.learning-planet.org\n"
-"Go to Learning Planet Institute Hub : https://"
-"go.learningplanetinstitute.org\n"
-msgstr ""
-"\n"
-"Bonjour %(given_name)s,\n"
-"Le Learning Planet Institute Hub utilise désormais un système de connexion "
-"unique pour toutes nos plateformes. Pour accéder à votre compte sur le "
-"Learning Planet Institute Hub, vous devez désormais utiliser les mêmes "
-"identifiants que pour la plateforme Projects.\n"
-"Accéder à la plateforme Projects : https://projects.learning-planet.org\n"
-"Accéder au Learning Planet Institute Hub : https://"
-"go.learningplanetinstitute.org\n"
 
 #: services/keycloak/templates/reset_password/mail.html:8
 msgid ""

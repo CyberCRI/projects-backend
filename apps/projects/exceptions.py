@@ -33,6 +33,18 @@ class AddProjectToOrganizationPermissionError(PermissionDenied):
     default_code = "add_project_to_organization_permission_error"
 
 
+class AddProjectTeamMemberPermissionError(PermissionDenied):
+    status_code = status.HTTP_403_FORBIDDEN
+    default_detail = _("You do not have the rights to add this user to the project")
+    default_code = "add_project_team_member_permission_error"
+
+
+class AddProjectTeamGroupPermissionError(PermissionDenied):
+    status_code = status.HTTP_403_FORBIDDEN
+    default_detail = _("You do not have the rights to add this group to the project")
+    default_code = "add_project_team_group_permission_error"
+
+
 class LockedProjectError(PermissionDenied):
     status_code = status.HTTP_403_FORBIDDEN
     default_detail = _("You cannot modify a locked project")

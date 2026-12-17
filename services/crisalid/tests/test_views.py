@@ -3,6 +3,7 @@ import json
 from unittest import mock
 
 from django.urls import reverse
+from django.utils import translation
 from rest_framework import status
 
 from apps.accounts.factories import PeopleGroupFactory, UserFactory
@@ -252,6 +253,21 @@ class TestResearcherView(JwtAPITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_position_codes(self):
+        url = reverse("Researcher-position-codes", args=(self.organization.code,))
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(len(data), len(ResearcherStructure.PositionCode))
+        self.assertIn({"code": "PR", "label": "Professor"}, data)
+
+        # labels in the request language
+        response = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fr")
+        labels = {item["code"]: item["label"] for item in response.json()}
+        with translation.override("fr"):
+            expected = str(ResearcherStructure.PositionCode.PR.label)
+        self.assertEqual(labels["PR"], expected)
 
     def test_search_not_found(self):
         response = self.client.get(

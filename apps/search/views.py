@@ -1,24 +1,51 @@
 from django.conf import settings
-from django.db.models import F, Q, QuerySet
+from django.db.models import BigIntegerField, F, Q, QuerySet
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter
 
 from apps.commons.pagination import PageInfoLimitOffsetPagination
+from apps.commons.utils import ArrayPosition
 from apps.commons.views import ListViewSet, NestedOrganizationViewMixins
 
 from .filters import SearchObjectFilter
 from .interface import OpenSearchService
 from .models import SearchObject
+from .ordering import SORT_BY_CHOICES, SORT_BY_PARAM, SearchOrderingFilter
 from .pagination import SearchPagination
 from .serializers import SearchObjectSerializer
+
+SEARCH_FIELDS = [
+    # common
+    "content^2",  # project + user + people_group + tag
+    "email^2",  # user + people_group
+    "members^2",  # project + people_group
+    "title^4",  # project + tag
+    # user
+    "given_name^4",
+    "family_name^4",
+    "job^4",
+    "personal_email^2",
+    "skills^2",
+    "people_groups^1",
+    "projects^1",
+    # project
+    "purpose^4",
+    "tags^3",
+    "categories^1",
+    # people_group
+    "name^4",
+    # tag
+    "alternative_titles^2",
+]
 
 
 class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
     filterset_class = SearchObjectFilter
     serializer_class = SearchObjectSerializer
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    # `SearchOrderingFilter` (`sort_by`) is last so that it overrides `ordering`
+    filter_backends = [DjangoFilterBackend, OrderingFilter, SearchOrderingFilter]
     ordering_fields = ("type", "last_update")
 
     def get_queryset(self, order: bool = True) -> QuerySet[SearchObject]:
@@ -47,6 +74,25 @@ class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
         if order:
             return queryset.order_by(F("last_update").desc(nulls_last=True))
         return queryset
+
+    def _opensearch(self, query: str, limit: int, offset: int, search_object_ids):
+        indices = [
+            f"{settings.OPENSEARCH_INDEX_PREFIX}-{index}"
+            for index in (
+                self.request.query_params.getlist("types")
+                or ["project", "user", "people_group"]
+            )
+        ]
+        return OpenSearchService.multi_match_prefix_search(
+            indices=indices,
+            fields=SEARCH_FIELDS,
+            query=query,
+            search_type=self.request.query_params.get("search_type", "most_fields"),
+            limit=limit,
+            offset=offset,
+            fuzziness=self.request.query_params.get("fuzziness", 1),
+            search_object_id=search_object_ids,
+        )
 
     @extend_schema(
         responses=SearchObjectSerializer(many=True),
@@ -84,61 +130,41 @@ class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
                 type=str,
                 enum=("project", "user", "people_group"),
             ),
+            OpenApiParameter(
+                name=SORT_BY_PARAM,
+                description=(
+                    "Sort the results: 'relevance' (default) or a criterion, "
+                    "a leading '-' meaning descending order. Results without a "
+                    "value for the criterion (e.g. users and groups for 'views') "
+                    "are placed last, ties are broken by relevance. When sorting "
+                    "by a criterion, only the "
+                    f"{settings.OPENSEARCH_SORTED_SEARCH_MAX_RESULTS} most relevant "
+                    "matches are considered."
+                ),
+                required=False,
+                type=str,
+                enum=SORT_BY_CHOICES,
+            ),
         ],
     )
     @action(detail=False, methods=["GET"], url_path="(?P<search>.+)")
     def search(self, request, *args, **kwargs):
+        # validated before querying opensearch, None for relevance
+        sort_by = SearchOrderingFilter().get_ordering(request, None, self)
         queryset = self.filter_queryset(self.get_queryset())
 
-        # generate ids for opensearch
-        search_objects_ids = list(queryset.values_list("id", flat=True))
-
+        # generate ids for opensearch (unordered: the sorting is done afterwards)
+        search_objects_ids = list(queryset.order_by().values_list("id", flat=True))
         query = self.kwargs.get("search", "")
-        indices = [
-            f"{settings.OPENSEARCH_INDEX_PREFIX}-{index}"
-            for index in (
-                request.query_params.getlist("types")
-                or ["project", "user", "people_group"]
-            )
-        ]
+
+        if sort_by is not None:
+            return self._sorted_search(query, search_objects_ids)
+
         # parsed and bounded (`max_limit`) like the paginated responses
         pagination = PageInfoLimitOffsetPagination()
         limit = pagination.get_limit(request)
         offset = pagination.get_offset(request)
-        search_type = request.query_params.get("search_type", "most_fields")
-        fuzziness = request.query_params.get("fuzziness", 1)
-        response = OpenSearchService.multi_match_prefix_search(
-            indices=indices,
-            fields=[
-                # common
-                "content^2",  # project + user + people_group + tag
-                "email^2",  # user + people_group
-                "members^2",  # project + people_group
-                "title^4",  # project + tag
-                # user
-                "given_name^4",
-                "family_name^4",
-                "job^4",
-                "personal_email^2",
-                "skills^2",
-                "people_groups^1",
-                "projects^1",
-                # project
-                "purpose^4",
-                "tags^3",
-                "categories^1",
-                # people_group
-                "name^4",
-                # tag
-                "alternative_titles^2",
-            ],
-            query=query,
-            search_type=search_type,
-            limit=limit,
-            offset=offset,
-            fuzziness=fuzziness,
-            search_object_id=search_objects_ids,
-        )
+        response = self._opensearch(query, limit, offset, search_objects_ids)
         search_objects_ids = [hit.search_object_id for hit in response.hits]
 
         # remove search id not hits in opensearch
@@ -157,5 +183,45 @@ class SearchViewSet(NestedOrganizationViewMixins, ListViewSet):
 
         self.pagination_class = SearchPagination(response.hits.total.value)
         page = self.paginate_queryset(ordered_search_objs)
+        serializer = self.get_serializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    def _sorted_search(self, query: str, search_objects_ids: "list[int]"):
+        """
+        Search sorted by another criterion than relevance.
+
+        OpenSearch only selects the (most relevant) matches, the sorting and the
+        pagination are done in the database.
+        """
+        response = self._opensearch(
+            query,
+            settings.OPENSEARCH_SORTED_SEARCH_MAX_RESULTS,
+            0,
+            search_objects_ids,
+        )
+        allowed_ids = set(search_objects_ids)
+        hit_ids = list(
+            dict.fromkeys(
+                hit.search_object_id
+                for hit in response.hits
+                if hit.search_object_id in allowed_ids
+            )
+        )
+        queryset = (
+            SearchObject.objects.filter(id__in=hit_ids)
+            .select_related(
+                "user__privacy_settings",
+                "user__researcher",
+                "project__header_image",
+                "people_group__structure",
+            )
+            .prefetch_related("people_group__organization", "project__categories")
+            # used by `SearchOrderingFilter` to break ties
+            .annotate(
+                relevance=ArrayPosition(hit_ids, F("id"), base_field=BigIntegerField())
+            )
+        )
+        queryset = SearchOrderingFilter().filter_queryset(self.request, queryset, self)
+        page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)

@@ -83,7 +83,7 @@ class DocumentFactory(factory.django.DjangoModelFactory):
 
 
 class DocumentContributorFactory(factory.django.DjangoModelFactory):
-    roles = FuzzyChoice(relators.RolesChoices, getter=lambda obj: obj["o"])
+    roles = factory.LazyFunction(lambda: [random.choice(relators.RolesChoices.values)])
     document = factory.LazyFunction(lambda: DocumentFactory())
     researcher = factory.LazyFunction(lambda: ResearcherFactory())
 

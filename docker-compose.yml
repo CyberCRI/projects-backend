@@ -4,6 +4,7 @@ include:
     env_file:
       - ./.env
       - ../.env
+      - ../.env.projects
 
 services:
   postgres:
@@ -32,7 +33,7 @@ services:
       - -c
     command:
       # Create the bucket projects before starting minio
-      - mkdir -p /data/projects && minio server --console-address :9001 /data
+      - mkdir -p /data/projects && silo server --console-address :9001 /data
     volumes:
       - s3:/data
 
@@ -80,6 +81,9 @@ services:
       DJANGO_SETTINGS_MODULE: projects.settings.local
       DEBUG: ${DEBUG}
       KEYCLOAK_SERVER_URL: ${KEYCLOAK_SERVER_URL}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL}
+      KEYCLOAK_OIDC_CLIENT_ID: ${KEYCLOAK_OIDC_CLIENT_ID}
+      KEYCLOAK_OIDC_CLIENT_SECRET: ${KEYCLOAK_OIDC_CLIENT_SECRET}
     volumes:
       - .:/app
 
@@ -90,8 +94,15 @@ services:
     command: watchfiles --filter python "celery -A projects worker -B -l info" apps projects services
     restart: unless-stopped
     depends_on:
-      - projects-backend
-      - redis
+      keycloak:
+        condition: service_healthy
+        restart: true
+      postgres:
+        condition: service_healthy
+      projects-backend:
+        condition: service_started
+      redis:
+        condition: service_started
     environment:
       DJANGO_SETTINGS_MODULE: projects.settings.local
       ENABLE_CRISALID_BUS: false

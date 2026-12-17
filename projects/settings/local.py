@@ -51,7 +51,7 @@ CELERY_BEAT_SCHEDULE = (
 #  KEYCLOAK  #
 ##############
 
-KEYCLOAK_SERVER_URL = "http://keycloak:8080/"
+KEYCLOAK_SERVER_URL = os.getenv("KEYCLOAK_SERVER_URL", "http://keycloak:8080/")
 KEYCLOAK_PUBLIC_KEY = requests.get(
     f"{KEYCLOAK_SERVER_URL}realms/lp", timeout=REQUESTS_DEFAULT_TIMEOUT
 ).json()["public_key"]

@@ -66,6 +66,7 @@ from services.crisalid.serializers import (
     FundingSerializer,
     PatentSerializer,
     PatentSerializerLight,
+    PositionCodeSerializer,
     ResearcherSerializer,
     ResearcherStructureSerializer,
     StructureDomainSerializer,
@@ -560,6 +561,28 @@ class ResearcherViewSet(NestedOrganizationViewMixins, viewsets.ReadOnlyModelView
                     final[identifier["value"]] = user
 
         return self.get_paginated_response(final)
+
+    @extend_schema(
+        description=(
+            "List the HCERES position codes of researchers in structures "
+            "(the `position_code` filter values), with their label translated "
+            "in the request language."
+        ),
+        responses=PositionCodeSerializer(many=True),
+    )
+    @action(
+        detail=False,
+        methods=[HTTPMethod.GET],
+        url_path="position-codes",
+        pagination_class=None,
+        filter_backends=[],
+    )
+    def position_codes(self, request, *args, **kwargs):
+        data = [
+            {"code": choice.value, "label": str(choice.label)}
+            for choice in ResearcherStructure.PositionCode
+        ]
+        return Response(PositionCodeSerializer(data, many=True).data)
 
     @action(detail=True, methods=[HTTPMethod.GET], url_path="affiliated")
     def affiliated(self, request, *args, **kwargs):
