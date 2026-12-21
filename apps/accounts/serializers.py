@@ -53,7 +53,7 @@ from .models import (
     PeopleGroupLocation,
     PrivacySettings,
     ProjectUser,
-    UserSettings,
+    UserHomepageSettings,
 )
 from .utils import get_default_group, get_instance_from_group
 
@@ -74,9 +74,9 @@ class PrivacySettingsSerializer(serializers.ModelSerializer):
         ]
 
 
-class UserSettingsSerializer(serializers.ModelSerializer):
+class UserHomepageSettingsSerializer(serializers.ModelSerializer):
     class Meta:
-        model = UserSettings
+        model = UserHomepageSettings
         exclude = ("user",)
 
 
@@ -186,7 +186,7 @@ class UserSerializer(
         write_only=True, required=False, allow_null=True
     )
 
-    settings = UserSettingsSerializer(allow_null=True, required=False)
+    settings = UserHomepageSettingsSerializer(allow_null=True, required=False)
 
     class Meta:
         model = ProjectUser
@@ -326,7 +326,7 @@ class UserSerializer(
     def get_settings(self, user: ProjectUser):
         if self._is_ownuser(user):
             with suppress(ProjectUser.settings.RelatedObjectDoesNotExist):
-                return UserSettingsSerializer(user.settings).data
+                return UserHomepageSettingsSerializer(user.settings).data
         return None
 
     def get_profile_picture(self, user: ProjectUser) -> dict | None:
@@ -337,7 +337,7 @@ class UserSerializer(
     def _update_or_create_settings(self, instance: ProjectUser, settings: dict | None):
         if not settings:
             return
-        UserSettings.objects.update_or_create(user=instance, defaults=settings)
+        UserHomepageSettings.objects.update_or_create(user=instance, defaults=settings)
 
     def create(self, validated_data):
         profile_picture = {

@@ -874,7 +874,7 @@ class PrivacySettings(models.Model, HasOwner):
         return self.user
 
 
-class UserSettings(models.Model, HasOwner):
+class UserHomepageSettings(models.Model, HasOwner):
     user = models.OneToOneField(
         ProjectUser, on_delete=models.CASCADE, related_name="settings"
     )

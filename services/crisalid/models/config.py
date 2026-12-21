@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.commons.mixins import (
     OrganizationRelated,
 )
+from apps.organizations.models import Organization
 
 
 class CrisalidConfig(OrganizationRelated, models.Model):
@@ -70,3 +71,6 @@ class CrisalidConfig(OrganizationRelated, models.Model):
                     )
                 }
             )
+
+    def get_related_organizations(self) -> list[Organization]:
+        return [self.organization] if self.organization else []
