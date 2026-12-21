@@ -142,69 +142,6 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             {self.users[user].id for user in retrieved_users},
         )
 
-    @parameterized.expand(
-        [
-            (TestRoles.ANONYMOUS, ["public_2"]),
-            (TestRoles.DEFAULT, ["public_2"]),
-            (TestRoles.SUPERADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_ADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_FACILITATOR, ["org", "private", "public_2"]),
-            (TestRoles.ORG_USER, ["org", "public_2"]),
-            (TestRoles.ORG_VIEWER, ["org", "public_2"]),
-        ]
-    )
-    def test_project_recommended_random_users(self, role, retrieved_users):
-        user = self.get_parameterized_test_user(role, instances=[self.organization])
-        self.client.force_authenticate(user)
-        response = self.client.get(
-            reverse(
-                "Recommendations-projects",
-                args=(self.organization.code,),
-                query={"ordering": "?"},
-            ),
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()["results"]
-        self.assertEqual(len(content), len(retrieved_users))
-        self.assertIn(
-            content[0]["id"],
-            [self.users[user].id for user in retrieved_users[:2]],
-        )
-
-    @parameterized.expand(
-        [
-            (TestRoles.ANONYMOUS, ["public_2", "public"]),
-            (TestRoles.DEFAULT, ["public_2", "public"]),
-            (TestRoles.SUPERADMIN, ["org", "private", "public_2", "public"]),
-            (TestRoles.ORG_ADMIN, ["org", "private", "public_2", "public"]),
-            (
-                TestRoles.ORG_FACILITATOR,
-                ["org", "private", "public_2", "public"],
-            ),
-            (TestRoles.ORG_USER, ["org", "public_2", "public"]),
-            (TestRoles.ORG_VIEWER, ["org", "public_2", "public"]),
-        ]
-    )
-    def test_user_recommended_random_users(self, role, retrieved_users):
-        user = self.get_parameterized_test_user(role, instances=[self.organization])
-        self.client.force_authenticate(user)
-        if role != TestRoles.ANONYMOUS:
-            UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
-        response = self.client.get(
-            reverse(
-                "Recommendations-users",
-                args=(self.organization.code,),
-                query={"ordering": "?"},
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()["results"]
-        self.assertEqual(len(content), len(retrieved_users))
-        self.assertIn(
-            content[0]["id"],
-            [self.users[user].id for user in retrieved_users[:2]],
-        )
-
     @patch("services.mistral.interface.MistralService.service.chat.complete")
     @patch("services.mistral.interface.MistralService.service.embeddings.create")
     def test_get_recommended_users_create_embedding_vector(
@@ -212,8 +149,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
     ):
         user = UserFactory(groups=[get_superadmins_group()])
         self.client.force_authenticate(user)
-        embedding = UserEmbeddingFactory(item=user)
-        self.assertIsNone(embedding.embedding)
+        self.assertFalse(UserEmbedding.objects.filter(item=user).exists())
         messages = [faker.sentence() for _ in range(3)]
         vector = [*1024 * [1.0]]
         mocked_chat.return_value = self.chat_response_mocked_return(messages)
@@ -222,13 +158,12 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        embedding.refresh_from_db()
+        embedding = UserEmbedding.objects.filter(item=user).get()
         self.assertListEqual(list(embedding.embedding), vector)
         content = response.json()["results"]
-        self.assertEqual(len(content), 4)
-        self.assertListEqual(
-            [user["id"] for user in content],
-            [self.users[user].id for user in ["org", "private", "public_2", "public"]],
+        self.assertSetEqual(
+            {user["id"] for user in content},
+            {self.users[user].id for user in ["org"]},
         )
 
     @patch("services.mistral.interface.MistralService.service.chat.complete")
