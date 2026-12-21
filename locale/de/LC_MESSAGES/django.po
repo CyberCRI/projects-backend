@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 10:55+0100\n"
+"POT-Creation-Date: 2026-12-21 12:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2692,11 +2692,11 @@ msgstr ""
 "\n"
 "Möchten Sie in %(skill)s betreut werden? (Erinnerung)\n"
 
-#: services/crisalid/models/config.py:61
+#: services/crisalid/models/config.py:62
 msgid "The group must belong to the organization"
 msgstr "Die Gruppe muss zur Organisation gehören"
 
-#: services/crisalid/models/config.py:69
+#: services/crisalid/models/config.py:70
 msgid "The group cannot be linked to a crisalid structure"
 msgstr "Die Gruppe darf nicht mit einer Crisalid-Struktur verknüpft sein"
 
