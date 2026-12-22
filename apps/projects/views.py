@@ -400,18 +400,20 @@ class ProjectViewSet(
                 "projects__slug",
                 "projects__title",
                 "projects__life_status",
+                "projects__created_at",
                 "projects__updated_at",
             )
             .distinct()
             .order_by("owner_email", "projects__slug")
         )
-        for email, project_id, slug, title, life_status, updated_at in rows:
+        for email, project_id, slug, title, life_status, created_at, updated_at in rows:
             results[email].append(
                 {
                     "id": project_id,
                     "slug": slug,
                     "title": title,
                     "life_status": life_status,
+                    "created_at": created_at.isoformat(),
                     "updated_at": updated_at.isoformat(),
                 }
             )

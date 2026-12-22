@@ -3,7 +3,7 @@ import math
 from django.core.management.base import BaseCommand
 
 from apps.accounts.models import PeopleGroup
-from services.crisalid.interface import CrisalidService
+from services.crisalid.interface import CrisalidApolloService
 from services.crisalid.models import (
     AuthorityOrganization,
     CrisalidConfig,
@@ -112,7 +112,7 @@ class Command(BaseCommand):
 
     def populate_crisalid(
         self,
-        service: CrisalidService,
+        service: CrisalidApolloService,
         populate: AbstractPopulate,
         query: str,
         where: None = None,
@@ -148,7 +148,7 @@ class Command(BaseCommand):
             self.delete_crisalid_models(config, command)
             return
 
-        service = CrisalidService(config)
+        service = CrisalidApolloService(config)
 
         # missing related objects are created by each populate (node only),
         # this order avoids creating them before their own import
