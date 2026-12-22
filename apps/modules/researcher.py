@@ -25,6 +25,7 @@ from services.crisalid.models.teaching import Teaching
 @register_module(Researcher)
 class ResearcherModules(AbstractModules):
     instance: Researcher
+    module_key_name = "modules_researchers"
 
     @ignore_method
     def identifiers(self):
@@ -49,7 +50,9 @@ class ResearcherModules(AbstractModules):
 
     @organization_related
     def similars(self) -> BaseManager[Researcher]:
-        return self.instance.similars()
+        return self.instance.similars(
+            queryset=Researcher.objects.filter(user__in=self.user.get_user_queryset())
+        )
 
     @organization_related
     def affiliated(self) -> BaseManager[Researcher]:

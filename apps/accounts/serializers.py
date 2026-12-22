@@ -1,4 +1,5 @@
 import uuid
+from contextlib import suppress
 from functools import cached_property
 
 from django.contrib.auth.models import Group
@@ -33,6 +34,7 @@ from services.crisalid.serializers import (
     StructureSerializer,
     StructureSuperLightSerializer,
 )
+from services.mistral.serializers import SimilaritySerializers
 from services.translator.serializers import auto_translated
 
 from .exceptions import (
@@ -51,6 +53,7 @@ from .models import (
     PeopleGroupLocation,
     PrivacySettings,
     ProjectUser,
+    UserHomepageSettings,
 )
 from .utils import get_default_group, get_instance_from_group
 
@@ -71,10 +74,17 @@ class PrivacySettingsSerializer(serializers.ModelSerializer):
         ]
 
 
+class UserHomepageSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserHomepageSettings
+        exclude = ("user",)
+
+
 @extend_schema_serializer(exclude_fields=("roles",))
 @auto_translated
 class UserSerializer(
     ModulesSerializers,
+    SimilaritySerializers,
     PrivacySerializer,
     StringsImagesSerializer,
     serializers.ModelSerializer,
@@ -153,7 +163,7 @@ class UserSerializer(
     )
 
     researcher = ResearcherSerializerLight(
-        read_only=True, required=False, allow_null=True
+        read_only=True, required=False, allow_null=True, excludes_fields=["user"]
     )
 
     # Write only profile picture fields
@@ -175,6 +185,8 @@ class UserSerializer(
     profile_picture_natural_ratio = serializers.FloatField(
         write_only=True, required=False, allow_null=True
     )
+
+    settings = UserHomepageSettingsSerializer(allow_null=True, required=False)
 
     class Meta:
         model = ProjectUser
@@ -223,6 +235,7 @@ class UserSerializer(
             "profile_picture_left",
             "profile_picture_top",
             "profile_picture_natural_ratio",
+            "settings",
         ]
 
     def _validate_role(
@@ -301,16 +314,30 @@ class UserSerializer(
             }
         )
 
-    def get_permissions(self, user: ProjectUser) -> list[str]:
+    def _is_ownuser(self, user: ProjectUser) -> bool:
         request = self.context.get("request")
-        if request and request.user.pk != user.pk:
+        return bool(request and request.user.pk == user.pk)
+
+    def get_permissions(self, user: ProjectUser) -> list[str]:
+        if not self._is_ownuser(user):
             return []
         return user.get_instance_permissions_representations()
+
+    def get_settings(self, user: ProjectUser):
+        if self._is_ownuser(user):
+            with suppress(ProjectUser.settings.RelatedObjectDoesNotExist):
+                return UserHomepageSettingsSerializer(user.settings).data
+        return None
 
     def get_profile_picture(self, user: ProjectUser) -> dict | None:
         if user.profile_picture is None:
             return None
         return ImageSerializer(user.profile_picture).data
+
+    def _update_or_create_settings(self, instance: ProjectUser, settings: dict | None):
+        if not settings:
+            return
+        UserHomepageSettings.objects.update_or_create(user=instance, defaults=settings)
 
     def create(self, validated_data):
         profile_picture = {
@@ -324,6 +351,7 @@ class UserSerializer(
                 "natural_ratio",
             ]
         }
+        settings = validated_data.pop("settings", None)
         instance = super().create(validated_data)
         if profile_picture["file"]:
             image = Image(
@@ -336,6 +364,14 @@ class UserSerializer(
             image.save()
             instance.profile_picture = image
             instance.save()
+
+        self._update_or_create_settings(instance, settings)
+        return instance
+
+    def update(self, instance, validated_data):
+        settings = validated_data.pop("settings", None)
+        instance = super().update(instance, validated_data)
+        self._update_or_create_settings(instance, settings)
         return instance
 
     def to_internal_value(self, data):
@@ -433,7 +469,7 @@ class UserLightSerializer(UserSerializer):
 class UserLighterSerializer(UserLightSerializer):
     role = serializers.CharField(required=False, read_only=True)
     researcher = ResearcherSerializerSuperLight(
-        read_only=True, required=False, allow_null=True
+        read_only=True, required=False, allow_null=True, excludes_fields=["user"]
     )
 
     class Meta(UserLightSerializer.Meta):
@@ -485,22 +521,6 @@ class UserAdminListSerializer(UserSerializer):
 
 
 @auto_translated
-class PeopleGroupSuperLightSerializer(serializers.ModelSerializer):
-    organization = serializers.SlugRelatedField(read_only=True, slug_field="code")
-
-    class Meta:
-        model = PeopleGroup
-        read_only_fields = [
-            "id",
-            "slug",
-            "name",
-            "short_description",
-            "organization",
-        ]
-        fields = read_only_fields
-
-
-@auto_translated
 class PeopleGroupLocationSerializer(BaseLocationSerializer):
     people_group = serializers.PrimaryKeyRelatedField(
         required=False, queryset=PeopleGroup.objects.all()
@@ -509,10 +529,6 @@ class PeopleGroupLocationSerializer(BaseLocationSerializer):
     class Meta(BaseLocationSerializer.Meta):
         model = PeopleGroupLocation
         fields = (*BaseLocationSerializer.Meta.fields, "people_group")
-
-
-class PeopleGroupLocationSuperLightSerializer(PeopleGroupLocationSerializer):
-    people_group = PeopleGroupSuperLightSerializer(read_only=True)
 
 
 class PeopleGroupAddLocationsSerializer(serializers.Serializer):
@@ -535,6 +551,7 @@ class PeopleGroupAddLocationsSerializer(serializers.Serializer):
 @auto_translated
 class PeopleGroupSerializer(
     ModulesSerializers,
+    SimilaritySerializers,
     StringsImagesSerializer,
     serializers.ModelSerializer,
 ):
@@ -666,7 +683,11 @@ class PeopleGroupLightSerializer(PeopleGroupSerializer):
     )
 
     class Meta(PeopleGroupSerializer.Meta):
-        read_only_fields = ["organization", "is_root", "publication_status"]
+        read_only_fields = [
+            "organization",
+            "is_root",
+            "publication_status",
+        ]
         fields = read_only_fields + [
             "id",
             "slug",
@@ -687,6 +708,25 @@ class PeopleGroupExtraLightSerializer(PeopleGroupLightSerializer):
     class Meta(PeopleGroupLightSerializer.Meta):
         fields = ("id", "slug", "name", "roles", "structure")
         modules_keys = ()
+
+
+@auto_translated
+class PeopleGroupSuperLightSerializer(PeopleGroupLightSerializer):
+    organization = serializers.SlugRelatedField(read_only=True, slug_field="code")
+
+    class Meta(PeopleGroupLightSerializer.Meta):
+        read_only_fields = [
+            "id",
+            "slug",
+            "name",
+            "short_description",
+            "organization",
+        ]
+        fields = read_only_fields
+
+
+class PeopleGroupLocationSuperLightSerializer(PeopleGroupLocationSerializer):
+    people_group = PeopleGroupSuperLightSerializer(read_only=True)
 
 
 @auto_translated

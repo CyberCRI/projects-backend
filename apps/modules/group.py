@@ -12,6 +12,7 @@ from services.crisalid.models import Document, DocumentTypeCentralized
 @register_module(PeopleGroup)
 class PeopleGroupModules(AbstractModules):
     instance: PeopleGroup
+    module_key_name = "modules_groups"
 
     @organization_related
     def members(self) -> QuerySet[ProjectUser]:
@@ -64,9 +65,7 @@ class PeopleGroupModules(AbstractModules):
         )
 
     def similars(self) -> QuerySet[PeopleGroup]:
-        return self.instance.similars().filter(
-            pk__in=self.user.get_people_group_queryset()
-        )
+        return self.instance.similars(queryset=self.user.get_people_group_queryset())
 
     def subgroups(self) -> QuerySet[PeopleGroup]:
         return self.instance.children.filter(

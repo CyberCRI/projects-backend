@@ -38,6 +38,7 @@ from services.crisalid.models.teaching import Teaching
 @register_module(Structure)
 class StructureModules(AbstractModules):
     instance: Structure
+    module_key_name = "modules_structures"
 
     @cached_property
     def _structures_pks(self) -> list[int]:

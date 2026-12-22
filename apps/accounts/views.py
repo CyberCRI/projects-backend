@@ -133,7 +133,14 @@ class UserViewSet(
     lookup_value_regex = (
         "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-zA-Z0-9_-]{1,}"
     )
-    search_fields = ["given_name", "family_name", "email", "job"]
+    search_fields = [
+        "given_name",
+        "family_name",
+        "email",
+        "job",
+        "description",
+        "short_description",
+    ]
     parser_classes = (JSONParser, UserMultipartParser)
     filter_backends = (
         UnaccentSearchFilter,
@@ -291,8 +298,8 @@ class UserViewSet(
                 required=False,
                 type=str,
             ),
-            UserModules.ApiParameter(),
-            ResearcherModules.ApiParameter(),
+            *UserModules.ApiParameter(),
+            *ResearcherModules.ApiParameter(),
         ]
     )
     def list(self, request, *args, **kwargs):
@@ -306,8 +313,8 @@ class UserViewSet(
                 required=False,
                 type=str,
             ),
-            UserModules.ApiParameter(),
-            ResearcherModules.ApiParameter(),
+            *UserModules.ApiParameter(),
+            *ResearcherModules.ApiParameter(),
         ]
     )
     def retrieve(self, request, *args, **kwargs):
@@ -613,7 +620,7 @@ class PeopleGroupViewSet(
     serializer_class = PeopleGroupSerializer
     filterset_class = PeopleGroupFilter
     lookup_field = "id"
-    search_fields = ["name"]
+    search_fields = ["name", "description", "short_description"]
     filter_backends = (
         UnaccentSearchFilter,
         DjangoFilterBackend,
@@ -899,7 +906,7 @@ class PeopleGroupViewSet(
                 type=int,
                 default=None,
             ),
-            PeopleGroupModules.ApiParameter(),
+            *PeopleGroupModules.ApiParameter(),
         ],
         responses=PeopleGroupHierarchySerializer,
     )

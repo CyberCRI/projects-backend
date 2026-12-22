@@ -40,6 +40,7 @@ from apps.organizations.serializers import (
 )
 from apps.skills.models import Tag
 from apps.skills.serializers import TagRelatedField
+from services.mistral.serializers import SimilaritySerializers
 from services.translator.serializers import (
     auto_translated,
     generate_translated_fields,
@@ -186,6 +187,7 @@ class GoalSerializer(
 @auto_translated
 class ProjectSerializer(
     ModulesSerializers,
+    SimilaritySerializers,
     StringsImagesSerializer,
     OrganizationRelatedSerializer,
     serializers.ModelSerializer,

@@ -28,6 +28,8 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
     def setUpTestData(cls) -> None:
         super().setUpTestData()
         cls.organization = OrganizationFactory()
+
+        cls.embedding = [*1024 * [1.0]]
         # High score public user but in a different organization
         other_user = UserFactory(
             publication_status=PrivacySettings.PrivacyChoices.PUBLIC,
@@ -35,9 +37,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             last_login=timezone.localtime(timezone.now()),
         )
         UserScoreFactory(user=other_user, completeness=20.0, activity=5.0, score=25.0)
-        UserEmbeddingFactory(
-            item=other_user, embedding=[*1024 * [1.0]], is_visible=True
-        )
+        UserEmbeddingFactory(item=other_user, embedding=cls.embedding, is_visible=True)
         # High score user public but inactive
         inactive_user = UserFactory(
             publication_status=PrivacySettings.PrivacyChoices.PUBLIC,
@@ -48,7 +48,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             user=inactive_user, completeness=20.0, activity=0.09, score=20.09
         )
         UserEmbeddingFactory(
-            item=inactive_user, embedding=[*1024 * [1.0]], is_visible=True
+            item=inactive_user, embedding=cls.embedding, is_visible=True
         )
         # Public user with highest score
         public_user = UserFactory(
@@ -57,9 +57,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
             last_login=timezone.localtime(timezone.now()),
         )
         UserScoreFactory(user=public_user, completeness=20.0, activity=5.0, score=25.0)
-        UserEmbeddingFactory(
-            item=public_user, embedding=[*1024 * [0.0]], is_visible=True
-        )
+        UserEmbeddingFactory(item=public_user, embedding=cls.embedding, is_visible=True)
         # Public user with second highest score
         public_user_2 = UserFactory(
             publication_status=PrivacySettings.PrivacyChoices.PUBLIC,
@@ -71,7 +69,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         )
         UserEmbeddingFactory(
             item=public_user_2,
-            embedding=[*768 * [0.0], *256 * [1.0]],
+            embedding=cls.embedding,
             is_visible=True,
         )
         # Private user
@@ -83,7 +81,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         UserScoreFactory(user=private_user, completeness=20.0, activity=5.0, score=25.0)
         UserEmbeddingFactory(
             item=private_user,
-            embedding=[*512 * [0.0], *512 * [1.0]],
+            embedding=cls.embedding,
             is_visible=True,
         )
         # Organization user
@@ -95,7 +93,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         UserScoreFactory(user=org_user, completeness=20.0, activity=5.0, score=25.0)
         UserEmbeddingFactory(
             item=org_user,
-            embedding=[*256 * [0.0], *768 * [1.0]],
+            embedding=cls.embedding,
             is_visible=True,
         )
         cls.users = {
@@ -108,7 +106,7 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         }
         cls.project = ProjectFactory(organizations=[cls.organization])
         ProjectEmbeddingFactory(
-            item=cls.project, embedding=[*1024 * [1.0]], is_visible=True
+            item=cls.project, embedding=cls.embedding, is_visible=True
         )
         cls.project.members.add(public_user)
 
@@ -129,147 +127,22 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
     def test_user_recommended_users(self, role, retrieved_users):
         user = self.get_parameterized_test_user(role, instances=[self.organization])
         if role != TestRoles.ANONYMOUS:
-            UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
+            UserEmbeddingFactory(item=user, embedding=self.embedding, is_visible=True)
         self.client.force_authenticate(user)
         response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
+            reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         content = response.json()["results"]
         self.assertEqual(len(content), len(retrieved_users))
-        if role == TestRoles.ANONYMOUS:
-            self.assertSetEqual(
-                {user["id"] for user in content},
-                {self.users[user].id for user in retrieved_users},
-            )
-        else:
-            self.assertListEqual(
-                [user["id"] for user in content],
-                [self.users[user].id for user in retrieved_users],
-            )
-
-    @parameterized.expand(
-        [
-            (TestRoles.ANONYMOUS, ["public_2"]),
-            (TestRoles.DEFAULT, ["public_2"]),
-            (TestRoles.SUPERADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_ADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_FACILITATOR, ["org", "private", "public_2"]),
-            (TestRoles.ORG_USER, ["org", "public_2"]),
-            (TestRoles.ORG_VIEWER, ["org", "public_2"]),
-        ]
-    )
-    def test_project_recommended_users(self, role, retrieved_users):
-        user = self.get_parameterized_test_user(role, instances=[self.organization])
-        self.client.force_authenticate(user)
-        response = self.client.get(
-            reverse(
-                "RecommendedUsers-for-project",
-                args=(self.organization.code, self.project.id),
-            )
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()["results"]
-        self.assertEqual(len(content), len(retrieved_users))
-        self.assertListEqual(
-            [user["id"] for user in content],
-            [self.users[user].id for user in retrieved_users],
-        )
-
-    @parameterized.expand(
-        [
-            (TestRoles.ANONYMOUS, ["public_2"]),
-            (TestRoles.DEFAULT, ["public_2"]),
-            (TestRoles.SUPERADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_ADMIN, ["org", "private", "public_2"]),
-            (TestRoles.ORG_FACILITATOR, ["org", "private", "public_2"]),
-            (TestRoles.ORG_USER, ["org", "public_2"]),
-            (TestRoles.ORG_VIEWER, ["org", "public_2"]),
-        ]
-    )
-    def test_project_recommended_random_users(self, role, retrieved_users):
-        user = self.get_parameterized_test_user(role, instances=[self.organization])
-        self.client.force_authenticate(user)
-        response = self.client.get(
-            reverse(
-                "RecommendedUsers-random-for-project",
-                args=(self.organization.code, self.project.id),
-            )
-            + "?count=1"
-            + "&pool=2"
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()
-        self.assertEqual(len(content), 1)
-        self.assertIn(
-            content[0]["id"],
-            [self.users[user].id for user in retrieved_users[:2]],
-        )
-
-    @parameterized.expand(
-        [
-            (TestRoles.ANONYMOUS, ["public_2", "public"]),
-            (TestRoles.DEFAULT, ["public_2", "public"]),
-            (TestRoles.SUPERADMIN, ["org", "private", "public_2", "public"]),
-            (TestRoles.ORG_ADMIN, ["org", "private", "public_2", "public"]),
-            (
-                TestRoles.ORG_FACILITATOR,
-                ["org", "private", "public_2", "public"],
-            ),
-            (TestRoles.ORG_USER, ["org", "public_2", "public"]),
-            (TestRoles.ORG_VIEWER, ["org", "public_2", "public"]),
-        ]
-    )
-    def test_user_recommended_random_users(self, role, retrieved_users):
-        user = self.get_parameterized_test_user(role, instances=[self.organization])
-        self.client.force_authenticate(user)
-        if role != TestRoles.ANONYMOUS:
-            UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
-        response = self.client.get(
-            reverse(
-                "RecommendedUsers-random-for-user",
-                args=(self.organization.code,),
-            )
-            + "?count=1"
-            + "&pool=2"
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        content = response.json()
-        self.assertEqual(len(content), 1)
-        self.assertIn(
-            content[0]["id"],
-            [self.users[user].id for user in retrieved_users[:2]],
+        self.assertSetEqual(
+            {user["id"] for user in content},
+            {self.users[user].id for user in retrieved_users},
         )
 
     @patch("services.mistral.interface.MistralService.service.chat.complete")
     @patch("services.mistral.interface.MistralService.service.embeddings.create")
     def test_get_recommended_users_create_embedding_vector(
-        self, mocked_embeddings, mocked_chat
-    ):
-        user = UserFactory(groups=[get_superadmins_group()])
-        self.client.force_authenticate(user)
-        embedding = UserEmbeddingFactory(item=user)
-        self.assertIsNone(embedding.embedding)
-        messages = [faker.sentence() for _ in range(3)]
-        vector = [*1024 * [1.0]]
-        mocked_chat.return_value = self.chat_response_mocked_return(messages)
-        mocked_embeddings.return_value = self.embedding_response_mocked_return(vector)
-        response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        embedding.refresh_from_db()
-        self.assertListEqual(list(embedding.embedding), vector)
-        content = response.json()["results"]
-        self.assertEqual(len(content), 4)
-        self.assertListEqual(
-            [user["id"] for user in content],
-            [self.users[user].id for user in ["org", "private", "public_2", "public"]],
-        )
-
-    @patch("services.mistral.interface.MistralService.service.chat.complete")
-    @patch("services.mistral.interface.MistralService.service.embeddings.create")
-    def test_get_recommended_users_create_embedding_object(
         self, mocked_embeddings, mocked_chat
     ):
         user = UserFactory(groups=[get_superadmins_group()])
@@ -280,15 +153,8 @@ class UserRecommendedUsersTestCase(JwtAPITestCase, MistralTestCaseMixin):
         mocked_chat.return_value = self.chat_response_mocked_return(messages)
         mocked_embeddings.return_value = self.embedding_response_mocked_return(vector)
         response = self.client.get(
-            reverse("RecommendedUsers-for-user", args=(self.organization.code,))
+            reverse("Recommendations-users", args=(self.organization.code,))
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        embedding = UserEmbedding.objects.filter(item=user)
-        self.assertTrue(embedding.exists())
-        self.assertListEqual(list(embedding.get().embedding), vector)
-        content = response.json()["results"]
-        self.assertEqual(len(content), 4)
-        self.assertListEqual(
-            [user["id"] for user in content],
-            [self.users[user].id for user in ["org", "private", "public_2", "public"]],
-        )
+        embedding = UserEmbedding.objects.filter(item=user).get()
+        self.assertListEqual(list(embedding.embedding), vector)

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from django.db import models
 
 from apps.commons.mixins import HasOwner, OrganizationRelated
+from apps.organizations.models import Organization
 
 if TYPE_CHECKING:
     from apps.accounts.models import ProjectUser
@@ -72,6 +73,9 @@ class Notification(models.Model, OrganizationRelated, HasOwner):
     def get_owner(self):
         """Get the owner of the object."""
         return self.receiver
+
+    def get_related_organizations(self) -> list[Organization]:
+        return [self.organization] if self.organization else []
 
 
 class NotificationSettings(models.Model, HasOwner):
