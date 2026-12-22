@@ -2,12 +2,11 @@ from collections.abc import Iterable
 from contextlib import suppress
 from copy import copy
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, Optional, Self
+from typing import TYPE_CHECKING, Any, Generic, Optional, Self, TypeVar
 
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import DateTimeField, Model, Q, QuerySet
-from django.db.models.manager import BaseManager
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
@@ -18,6 +17,7 @@ from .models import GroupData
 
 if TYPE_CHECKING:
     from apps.accounts.models import ProjectUser
+    from apps.modules.base import AbstractModules
     from apps.organizations.models import Organization
     from apps.projects.models import Project
 
@@ -476,23 +476,28 @@ class HasMultipleIDs:
         return slug
 
 
-class HasRelatedModules:
+M = TypeVar("M", bound="AbstractModules")
+
+
+class HasRelatedModules(Generic[M]):
     """Mixins for related modules class"""
 
     @classmethod
-    def get_related_module(cls):
+    def get_related_module(cls) -> type[M]:
         from apps.modules.base import get_module
 
         return get_module(cls)
 
     def modules_by_user(
-        self, user: "ProjectUser", organization: Optional["Organization"] = None
-    ):
+        self,
+        user: "ProjectUser",
+        organization: Optional["Organization"] = None,
+    ) -> M:
         """return modules wrapped by user and organization if set"""
         modules_manager = self.get_related_module()
         return modules_manager(self, user, organization=organization)
 
-    def modules_by_organization(self, organization: "Organization"):
+    def modules_by_organization(self, organization: "Organization") -> M:
         """return modules Wrapped by organization"""
         from apps.accounts.models import InternalAdmin
 
@@ -501,7 +506,7 @@ class HasRelatedModules:
         return self.modules_by_user(internaladmin, organization=organization)
 
     @cached_property
-    def modules(self):
+    def modules(self) -> M:
         """return modules from self for any user(internalAdmin models)"""
         from apps.accounts.models import InternalAdmin
 
@@ -518,7 +523,7 @@ class HasEmbedding:
             self.embedding.save()
         self.embedding.vectorize()
 
-    def similars(self, threshold: float = 0.15) -> BaseManager[Self]:
+    def similars(self, threshold: float = 0.15) -> QuerySet[Self]:
         """return similars documents"""
         if getattr(self, "embedding", None):
             vector = self.embedding.embedding

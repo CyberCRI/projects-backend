@@ -1,5 +1,4 @@
-from django.db.models import Case, Count, Q, When
-from django.db.models.manager import BaseManager
+from django.db.models import Case, Count, Q, QuerySet, When
 
 from apps.modules.base import (
     AbstractModules,
@@ -14,6 +13,7 @@ from services.crisalid.models import (
     DocumentTypeCentralized,
     Researcher,
     ResearcherDomains,
+    ResearcherIdentifier,
 )
 from services.crisalid.models.award import AwardContributor
 from services.crisalid.models.funding import Funding
@@ -27,7 +27,7 @@ class ResearcherModules(AbstractModules):
     instance: Researcher
 
     @ignore_method
-    def identifiers(self):
+    def identifiers(self) -> QuerySet[ResearcherIdentifier]:
         return self.instance.identifiers.all()
 
     @ignore_method
@@ -35,7 +35,7 @@ class ResearcherModules(AbstractModules):
         return self.identifiers().exclude(harvester__in=Researcher.PRIVACY_HARVESTER)
 
     @ignore_method
-    def documents(self) -> BaseManager[Document]:
+    def documents(self) -> QuerySet[Document]:
         return self.instance.documents.all()
 
     # create dynamicly all research plucations types to modules
@@ -48,11 +48,11 @@ class ResearcherModules(AbstractModules):
         locals()[name] = _name
 
     @organization_related
-    def similars(self) -> BaseManager[Researcher]:
+    def similars(self) -> QuerySet[Researcher]:
         return self.instance.similars()
 
     @organization_related
-    def affiliated(self) -> BaseManager[Researcher]:
+    def affiliated(self) -> QuerySet[Researcher]:
         # TODO: filter documents by only where researcher is Authors/Co-Authors ...ect
         #       not only reviewer/cited ...ect
         researchers = Researcher.objects.filter(user__in=self.user.get_user_queryset())
@@ -69,7 +69,7 @@ class ResearcherModules(AbstractModules):
             .order_by("-contributions_count")
         )
 
-    def citations(self) -> BaseManager[DocumentJournal]:
+    def citations(self) -> QuerySet[DocumentJournal]:
         # calculate only citations in doucments where research is author/co-author ..ect
         documents = (
             self.documents()
@@ -78,23 +78,23 @@ class ResearcherModules(AbstractModules):
         )
         return DocumentJournal.objects.filter(document__in=documents)
 
-    def domains(self) -> BaseManager[ResearcherDomains]:
+    def domains(self) -> QuerySet[ResearcherDomains]:
         return self.instance.researcher_domains.all()
 
-    def patents(self) -> BaseManager[Patent]:
+    def patents(self) -> QuerySet[Patent]:
         return self.instance.patents.all().prefetch_related("researchers")
 
-    def awards(self) -> BaseManager[AwardContributor]:
+    def awards(self) -> QuerySet[AwardContributor]:
         return self.instance.awards_conributor.all()
 
-    def teachings(self) -> BaseManager[Teaching]:
+    def teachings(self) -> QuerySet[Teaching]:
         return self.instance.teachings.all()
 
-    def fundings(self) -> BaseManager[Funding]:
+    def fundings(self) -> QuerySet[Funding]:
         return self.instance.fundings.all()
 
     @organization_related
-    def structures(self) -> BaseManager[ResearcherStructure]:
+    def structures(self) -> QuerySet[ResearcherStructure]:
         priority_position_code = []
         for idx, (_, value) in enumerate(ResearcherStructure.PositionCode.choices):
             priority_position_code.append(When(position_code=value, then=idx))

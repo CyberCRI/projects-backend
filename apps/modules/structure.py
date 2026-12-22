@@ -7,11 +7,11 @@ from django.db.models import (
     IntegerField,
     OuterRef,
     Prefetch,
+    QuerySet,
     Subquery,
     Value,
     When,
 )
-from django.db.models.manager import BaseManager
 
 from apps.modules.base import (
     AbstractModules,
@@ -68,7 +68,7 @@ class StructureModules(AbstractModules):
         )
 
     @organization_related
-    def researchers(self, relation_type: str | None = None) -> BaseManager[Researcher]:
+    def researchers(self, relation_type: str | None = None) -> QuerySet[Researcher]:
         """researchers with an active relation to the structure or its sub-structures
 
         :param relation_type: only researchers with this relation (membership/employment)
@@ -88,7 +88,7 @@ class StructureModules(AbstractModules):
         )
 
     @ignore_method
-    def documents(self) -> BaseManager[Document]:
+    def documents(self) -> QuerySet[Document]:
         return Document.objects.filter(contributors__in=self.researchers()).distinct()
 
     # create dynamicly all research plucations types to modules
@@ -101,13 +101,13 @@ class StructureModules(AbstractModules):
         locals()[name] = _name
 
     @organization_related
-    def sub_structures(self) -> BaseManager[Structure]:
+    def sub_structures(self) -> QuerySet[Structure]:
         return self.user.get_people_group_related_queryset(
             self.instance.children().select_related("people_group")
         )
 
     @organization_related
-    def parent_structures(self) -> BaseManager[Structure]:
+    def parent_structures(self) -> QuerySet[Structure]:
         return self.user.get_people_group_related_queryset(
             self.instance.parents().select_related("people_group")
         )
@@ -126,7 +126,7 @@ class StructureModules(AbstractModules):
         )
 
     @organization_related
-    def supervising_structures(self) -> BaseManager[Structure]:
+    def supervising_structures(self) -> QuerySet[Structure]:
         """structures supervising the structure, with the supervision position"""
         # same filter() call, so all conditions apply to the same relation
         structures = Structure.objects.filter(
@@ -146,7 +146,7 @@ class StructureModules(AbstractModules):
         )
 
     @organization_related
-    def supervised_structures(self) -> BaseManager[Structure]:
+    def supervised_structures(self) -> QuerySet[Structure]:
         """structures supervised by the structure, with the supervision position"""
         # same filter() call, so all conditions apply to the same relation
         structures = Structure.objects.filter(
@@ -165,10 +165,10 @@ class StructureModules(AbstractModules):
             )
         )
 
-    def domains(self) -> BaseManager[StructureDomain]:
+    def domains(self) -> QuerySet[StructureDomain]:
         return self.instance.structure_domains.all()
 
-    def collaborations(self) -> BaseManager[AuthorityOrganization]:
+    def collaborations(self) -> QuerySet[AuthorityOrganization]:
         # filter before annotate: only structure documents are counted
         return (
             AuthorityOrganization.objects.filter(documents__in=self.documents())
@@ -176,10 +176,10 @@ class StructureModules(AbstractModules):
             .order_by("-documents_count", "name")
         )
 
-    def citations(self) -> BaseManager[DocumentJournal]:
+    def citations(self) -> QuerySet[DocumentJournal]:
         return DocumentJournal.objects.filter(document__in=self.documents())
 
-    def awards(self) -> BaseManager[Award]:
+    def awards(self) -> QuerySet[Award]:
         qs = AwardContributor.objects.filter(researcher__in=self.researchers())
 
         pf = Prefetch("contributors", queryset=qs)
@@ -187,8 +187,8 @@ class StructureModules(AbstractModules):
             researchers__in=self.researchers()
         ).prefetch_related(pf)
 
-    def teachings(self) -> BaseManager[Teaching]:
+    def teachings(self) -> QuerySet[Teaching]:
         return Teaching.objects.filter(researcher__in=self.researchers())
 
-    def fundings(self) -> BaseManager[Funding]:
+    def fundings(self) -> QuerySet[Funding]:
         return Funding.objects.filter(researchers__in=self.researchers())

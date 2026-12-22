@@ -1,7 +1,6 @@
 from django.db.models import (
     QuerySet,
 )
-from django.db.models.manager import BaseManager
 
 from apps.modules.base import AbstractModules, register_module
 from services.crisalid.models import Document
@@ -15,5 +14,5 @@ class DocumentModules(AbstractModules):
     def similars(self) -> QuerySet[Document]:
         return self.instance.similars()
 
-    def citations(self) -> BaseManager[DocumentJournal]:
+    def citations(self) -> QuerySet[DocumentJournal]:
         return self.instance.document_journals.all()

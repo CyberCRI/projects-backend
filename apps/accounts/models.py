@@ -2,7 +2,7 @@ import math
 import uuid
 from datetime import date
 from functools import cached_property
-from typing import Any, Optional, TypeVar
+from typing import TYPE_CHECKING, Any, Optional, TypeVar
 
 from django.contrib.auth.models import AbstractUser, Group, Permission
 from django.contrib.contenttypes.models import ContentType
@@ -41,6 +41,10 @@ from apps.skills.models import Skill
 from services.keycloak.exceptions import RemoteKeycloakAccountNotFound
 from services.translator.mixins import HasAutoTranslatedFields
 
+if TYPE_CHECKING:
+    from apps.modules.group import PeopleGroupModules
+    from apps.modules.user import UserModules
+
 M = TypeVar("M", bound=models.Model)
 
 
@@ -67,7 +71,7 @@ class PeopleGroupLocation(
 
 class PeopleGroup(
     HasEmbedding,
-    HasRelatedModules,
+    HasRelatedModules[PeopleGroupModules],
     HasAutoTranslatedFields,
     HasMultipleIDs,
     HasPermissionsSetup,
@@ -301,7 +305,7 @@ class PeopleGroup(
 
 
 class ProjectUser(
-    HasRelatedModules,
+    HasRelatedModules[UserModules],
     HasAutoTranslatedFields,
     HasMultipleIDs,
     HasOwner,

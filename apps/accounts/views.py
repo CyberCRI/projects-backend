@@ -976,7 +976,7 @@ class PeopleGroupViewSet(
         permission_classes=[ReadOnly],
     )
     def news(self, request, *args, **kwargs):
-        group = self.get_object()
+        group: PeopleGroup = self.get_object()
         queryset = group.modules_by_user(request.user).news()
 
         # use NewsViewSet to filter/order events

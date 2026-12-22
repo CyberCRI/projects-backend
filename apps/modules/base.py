@@ -1,7 +1,6 @@
 import inspect
-from collections.abc import Callable
 from functools import cache, wraps
-from typing import Any
+from typing import Any, Callable, ParamSpec, TypeVar
 
 from django.db import models
 from drf_spectacular.utils import OpenApiParameter
@@ -39,8 +38,8 @@ class AbstractModules:
     @classmethod
     @ignore_method
     @cache
-    def all_modules(cls) -> tuple[tuple[str, Callable]]:
-        modules_list = []
+    def all_modules(cls) -> tuple[tuple[str, Callable], ...]:
+        modules_list: list[tuple[str, Callable]] = []
 
         def predicate(item):
             return inspect.ismethod(item) or inspect.isfunction(item)
@@ -54,6 +53,7 @@ class AbstractModules:
 
             modules_list.append((name, func))
 
+        modules_list: tuple[tuple[str, Callable], ...] = tuple(modules_list)
         return tuple(modules_list)
 
     @classmethod
@@ -62,7 +62,7 @@ class AbstractModules:
     # would grow with each distinct combination sent by clients
     def modules(
         cls, modules_keys: tuple[str] | None = None
-    ) -> tuple[tuple[str, Callable]]:
+    ) -> tuple[tuple[str, Callable], ...]:
         modules_list = []
 
         for name, func in cls.all_modules():
@@ -103,39 +103,44 @@ class AbstractModules:
         )
 
 
-_modules: dict[type[models.Model], AbstractModules] = {}
+T = TypeVar("T", bound="AbstractModules")
+
+_modules: dict[type[models.Model], type[AbstractModules]] = {}
 
 
 def register_module(model: type[models.Model]):
-    """decorator to register modules assoiate on models
+    """decorator to register modules assoiate on models"""
 
-    :param model: _description_
-    """
-
-    def _wrap(cls):
+    def _wrap(cls: type[T]) -> type[T]:
         _modules[model] = cls
         return cls
 
     return _wrap
 
 
-def get_module(model: type[models.Model]) -> AbstractModules:
+def get_module(model: type[models.Model]) -> type[AbstractModules]:
     """get regisered module"""
     return _modules[model]
 
 
-def organization_related(func):
+P = ParamSpec("P")
+T = TypeVar("T", bound=models.QuerySet)
+
+
+def organization_related(func: Callable[P, T]) -> Callable[P, T]:
     """wraps method modules to filter by organization if organization is set"""
 
     @wraps(func)
-    def _wrapped(_self: AbstractModules, *ar, **kw):
-        qs: models.QuerySet[Any] = func(_self, *ar, **kw)
+    def _wrapped(*ar: P.args, **kw: P.kwargs) -> T:
+
+        qs: models.QuerySet[Any] = func(*ar, **kw)
         model = qs.model
 
         assert issubclass(model, OrganizationRelated), (
             f"the decorator @organization_related need a queryset model extended by OrganizationRelated: model={model}"
         )
 
+        _self: AbstractModules = ar[0]
         # if organization is set in AbstractModule, filter by organizaton
         if _self.organization:
             return qs.filter(model.organization_query("", _self.organization))

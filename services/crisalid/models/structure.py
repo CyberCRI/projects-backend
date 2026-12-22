@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -11,6 +13,9 @@ from apps.commons.mixins import (
 from apps.skills.models import Tag
 from services.crisalid.manager import CrisalidQuerySet
 from services.translator.mixins import HasAutoTranslatedFields
+
+if TYPE_CHECKING:
+    from apps.modules import StructureModules
 
 
 class CrisalidPeriodModel(models.Model):
@@ -73,7 +78,7 @@ class StructureDomain(TimestampedModelMixin, models.Model):
 
 
 class Structure(
-    HasRelatedModules,
+    HasRelatedModules[StructureModules],
     OrganizationRelated,
     TimestampedModelMixin,
     HasAutoTranslatedFields,

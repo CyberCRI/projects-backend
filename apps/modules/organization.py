@@ -1,4 +1,4 @@
-from django.db.models.manager import BaseManager
+from django.db.models import QuerySet
 
 from apps.accounts.models import PeopleGroup, ProjectUser
 from apps.announcements.models import Announcement
@@ -19,39 +19,39 @@ class OrganizationModules(AbstractModules):
     instance: Organization
     organization = None
 
-    def categories(self) -> BaseManager[ProjectCategory]:
+    def categories(self) -> QuerySet[ProjectCategory]:
         return self.instance.project_categories.all()
 
-    def projects(self) -> BaseManager[Project]:
+    def projects(self) -> QuerySet[Project]:
         return self.user.get_project_queryset().filter(
             organizations__in=(self.instance,)
         )
 
-    def groups(self) -> BaseManager[PeopleGroup]:
+    def groups(self) -> QuerySet[PeopleGroup]:
         return self.user.get_people_group_queryset().filter(organization=self.instance)
 
-    def announcements(self) -> BaseManager[Announcement]:
+    def announcements(self) -> QuerySet[Announcement]:
         return Announcement.objects.filter(project__in=self.projects())
 
-    def events(self) -> BaseManager[Event]:
+    def events(self) -> QuerySet[Event]:
         return Event.objects.filter(organization=self.instance)
 
-    def news(self) -> BaseManager[News]:
+    def news(self) -> QuerySet[News]:
         return News.objects.filter(organization=self.instance)
 
-    def instructions(self) -> BaseManager[Instruction]:
+    def instructions(self) -> QuerySet[Instruction]:
         return Instruction.objects.filter(organization=self.instance)
 
-    def structures(self) -> BaseManager[Structure]:
+    def structures(self) -> QuerySet[Structure]:
         return Structure.objects.filter(organization=self.instance)
 
-    def users(self) -> BaseManager[ProjectUser]:
+    def users(self) -> QuerySet[ProjectUser]:
         return self.user.get_user_queryset().filter(
             groups__organizations__in=(self.instance,)
         )
 
-    def researchers(self) -> BaseManager[Researcher]:
+    def researchers(self) -> QuerySet[Researcher]:
         return Researcher.objects.filter(user__in=self.users())
 
-    def files(self) -> BaseManager[AttachmentFile]:
+    def files(self) -> QuerySet[AttachmentFile]:
         return self.instance.attachment_files.all()

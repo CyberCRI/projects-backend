@@ -28,10 +28,11 @@ from services.translator.mixins import HasAutoTranslatedFields
 
 if TYPE_CHECKING:
     from apps.accounts.models import ProjectUser
+    from apps.modules import OrganizationModules
 
 
 class Organization(
-    HasRelatedModules,
+    HasRelatedModules[OrganizationModules],
     HasAutoTranslatedFields,
     HasPermissionsSetup,
     OrganizationRelated,

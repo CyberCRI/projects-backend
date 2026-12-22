@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -14,6 +16,9 @@ from services.crisalid.models.award import Award, AwardContributor
 from services.crisalid.models.identifier import ResearcherIdentifier
 from services.crisalid.models.patent import Patent, PatentContributor
 from services.translator.mixins import HasAutoTranslatedFields
+
+if TYPE_CHECKING:
+    from apps.modules import ResearcherModules
 
 
 class ResearcherDomains(TimestampedModelMixin, models.Model):
@@ -47,7 +52,7 @@ class ResearcherDomains(TimestampedModelMixin, models.Model):
 
 
 class Researcher(
-    HasRelatedModules,
+    HasRelatedModules[ResearcherModules],
     HasEmbedding,
     OrganizationRelated,
     HasOwner,

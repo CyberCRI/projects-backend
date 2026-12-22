@@ -39,6 +39,7 @@ logger = logging.getLogger(__file__)
 
 if TYPE_CHECKING:
     from apps.accounts.models import PeopleGroup, ProjectUser
+    from apps.modules import ProjectModules, TabModules
     from apps.organizations.models import Organization
 
 
@@ -71,7 +72,7 @@ class SoftDeleteManager(models.manager.BaseManager.from_queryset(MultipleIdsQuer
 class Project(
     HasEmbedding,
     HasMultipleIDs,
-    HasRelatedModules,
+    HasRelatedModules[ProjectModules],
     HasAutoTranslatedFields,
     HasPermissionsSetup,
     ProjectRelated,
@@ -1012,7 +1013,7 @@ class ProjectMessage(HasAutoTranslatedFields, ProjectRelated, HasOwner, models.M
 
 
 class ProjectTab(
-    HasRelatedModules,
+    HasRelatedModules[TabModules],
     DuplicableModel,
     HasAutoTranslatedFields,
     ProjectRelated,

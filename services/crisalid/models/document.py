@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from typing import TYPE_CHECKING
 
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -16,6 +17,9 @@ from apps.skills.models import Tag
 from services.crisalid.manager import DocumentQuerySet
 from services.crisalid.relators import RolesChoices
 from services.translator.mixins import HasAutoTranslatedFields
+
+if TYPE_CHECKING:
+    from apps.modules import DocumentModules
 
 
 class DocumentContributor(models.Model):
@@ -102,7 +106,7 @@ class DocumentJournal(models.Model):
 
 
 class Document(
-    HasRelatedModules,
+    HasRelatedModules[DocumentModules],
     TimestampedModelMixin,
     HasEmbedding,
     OrganizationRelated,
