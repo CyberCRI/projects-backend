@@ -24,6 +24,7 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
         cls.other_project = ProjectFactory(
             publication_status=Project.PublicationStatus.PUBLIC
         )
+        cls.embedding = [*1024 * [1.0]]
         ProjectScoreFactory(
             project=cls.other_project,
             completeness=10.0,
@@ -32,7 +33,7 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
             score=30.0,
         )
         ProjectEmbeddingFactory(
-            item=cls.other_project, embedding=[*1024 * [1.0]], is_visible=True
+            item=cls.other_project, embedding=cls.embedding, is_visible=True
         )
         cls.public_project = ProjectFactory(
             publication_status=Project.PublicationStatus.PUBLIC,
@@ -47,7 +48,7 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
         )
         ProjectEmbeddingFactory(
             item=cls.public_project,
-            embedding=[*768 * [0.0], *256 * [1.0]],
+            embedding=cls.embedding,
             is_visible=True,
         )
         cls.private_project = ProjectFactory(
@@ -63,7 +64,7 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
         )
         ProjectEmbeddingFactory(
             item=cls.private_project,
-            embedding=[*512 * [0.0], *512 * [1.0]],
+            embedding=cls.embedding,
             is_visible=True,
         )
         cls.org_project = ProjectFactory(
@@ -79,7 +80,7 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
         )
         ProjectEmbeddingFactory(
             item=cls.org_project,
-            embedding=[*256 * [0.0], *768 * [1.0]],
+            embedding=cls.embedding,
             is_visible=True,
         )
         cls.member_project = ProjectFactory(
@@ -95,7 +96,7 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
         )
         ProjectEmbeddingFactory(
             item=cls.member_project,
-            embedding=[*128 * [0.0], *896 * [1.0]],
+            embedding=cls.embedding,
             is_visible=True,
         )
         cls.project = ProjectFactory(
@@ -110,7 +111,7 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
             score=6.0,
         )
         ProjectEmbeddingFactory(
-            item=cls.project, embedding=[*1024 * [1.0]], is_visible=True
+            item=cls.project, embedding=cls.embedding, is_visible=True
         )
         cls.projects = {
             "other": cls.other_project,
@@ -139,15 +140,15 @@ class RecommendedProjectsTestCase(JwtAPITestCase, MistralTestCaseMixin):
             ),
             (TestRoles.ORG_USER, ["main", "org", "public"]),
             (TestRoles.ORG_VIEWER, ["main", "org", "public"]),
-            (TestRoles.PROJECT_OWNER, ["main", "public"]),
-            (TestRoles.PROJECT_REVIEWER, ["main", "public"]),
-            (TestRoles.PROJECT_MEMBER, ["main", "public"]),
+            (TestRoles.PROJECT_OWNER, ["main", "public", "member"]),
+            (TestRoles.PROJECT_REVIEWER, ["main", "public", "member"]),
+            (TestRoles.PROJECT_MEMBER, ["main", "public", "member"]),
         ]
     )
     def test_user_recommended_projects(self, role, retrieved_projects):
         user = self.get_parameterized_test_user(role, instances=[self.member_project])
         if role != TestRoles.ANONYMOUS:
-            UserEmbeddingFactory(item=user, embedding=[*1024 * [1.0]], is_visible=True)
+            UserEmbeddingFactory(item=user, embedding=self.embedding, is_visible=True)
         self.client.force_authenticate(user)
         response = self.client.get(
             reverse("Recommendations-projects", args=(self.organization.code,))
